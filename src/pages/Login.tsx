@@ -22,7 +22,7 @@ export default function Login() {
     setError(null)
     setInfo(null)
     const creds = { email: email.trim(), password }
-    const { data, error } = mode === 'in' ? await supabase.auth.signInWithPassword(creds) : await supabase.auth.signUp(creds)
+    const { data, error } = mode === 'in' ? await supabase.auth.signInWithPassword(creds) : await supabase.auth.signUp({ ...creds, options: { emailRedirectTo: location.origin + location.pathname } })
     setBusy(false)
     if (error) setError(authMessage(error.message))
     else if (mode === 'up' && !data.session) setInfo('Účet je vytvořený. Potvrďte ho odkazem, který jsme poslali na váš e-mail, a pak se přihlaste.')

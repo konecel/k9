@@ -1,5 +1,5 @@
-import { JOINT_LABEL, siLevel, symmetryIndex } from './analysis'
-import type { ExamPhoto, Finding, Level, Pair, PhotoView, StandingJoint, StaticExam } from './types'
+import { JOINT_LABEL, STANDING_JOINTS, siLevel, symmetryIndex } from './analysis'
+import type { ExamPhoto, Finding, GaitJoint, Level, Pair, PhotoView, StandingJoint, StaticExam } from './types'
 
 export interface Landmark {
   id: string
@@ -102,9 +102,11 @@ export function angleAt(a: P, b: P, c: P): number | null {
 
 const step = (v: number, mild: number, sig: number): Level => (v <= mild ? 'ok' : v <= sig ? 'mild' : 'sig')
 
-const SIDE_ANGLES: [StandingJoint, string, string, string][] = [
+const SIDE_ANGLES: [GaitJoint, string, string, string][] = [
   ['shoulder', 'withers', 'shoulder', 'elbow'],
   ['elbow', 'shoulder', 'elbow', 'carpus'],
+  ['carpus', 'elbow', 'carpus', 'frontPaw'],
+  ['hip', 'ischium', 'hip', 'stifle'],
   ['stifle', 'hip', 'stifle', 'hock'],
   ['hock', 'stifle', 'hock', 'hindPaw'],
 ]
@@ -214,7 +216,7 @@ export function anglesFromPhotos(exam: StaticExam): { angles: Record<StandingJoi
     if (!photo) continue
     for (const m of photoMeasures(photo)) {
       if (m.key === 'ratio') ratio ??= m.value
-      else { angles[m.key as StandingJoint][sideKey] = Math.round(m.value); count++ }
+      else if ((STANDING_JOINTS as string[]).includes(m.key)) { angles[m.key as StandingJoint][sideKey] = Math.round(m.value); count++ }
     }
   }
   return { angles, ratio, count }
