@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Mačkárna</title>
+<meta name="claude:search" content="Mačkárna je česká mobilní hra na mačkání beďarů, komedonů a pupínků na nakreslené pleti. Hráč drží nebo štípe prsty, telefon vibruje a pupínek vybuchne. Na tvrdohlavé jsou pomůcky: jehla, vatové tyčinky, smyčka, obklad a tampon.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: #c98e74; font-family: system-ui, sans-serif; color: #fff; }
+  canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  .hud { position: fixed; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top) + 8px) 12px 8px; display: flex; gap: 8px; align-items: center; pointer-events: none; font-size: 13px; font-weight: 600; }
+  .pill { background: rgba(40,15,10,.62); border-radius: 99px; padding: 6px 11px; white-space: nowrap; }
+  .meter { flex: 1; min-width: 60px; }
+  .meter span { display: block; font-size: 10px; text-shadow: 0 1px 2px #000; margin-bottom: 2px; }
+  .meter div { height: 8px; border-radius: 9px; background: rgba(40,15,10,.62); overflow: hidden; }
+  .meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#ffd166,#ef476f); }
+  #toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 58px); transform: translateX(-50%); background: rgba(40,15,10,.85); padding: 9px 16px; border-radius: 14px; font-size: 14px; text-align: center; width: max-content; max-width: 90%; pointer-events: none; opacity: 0; transition: opacity .25s; }
+  #toast.on { opacity: 1; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 8px calc(env(safe-area-inset-bottom) + 8px); display: flex; gap: 6px; justify-content: center; }
+  .bar button { flex: 1; max-width: 84px; background: rgba(40,15,10,.68); color: #fff; border: 2px solid transparent; border-radius: 14px; padding: 7px 2px; font: 600 11px system-ui, sans-serif; cursor: pointer; }
+  .bar button b { display: block; font-size: 22px; line-height: 1.2; }
+  .bar button.sel { border-color: #ffd166; background: rgba(90,40,20,.9); }
+  .bar button[hidden] { display: none; }
+  .overlay { position: fixed; inset: 0; background: rgba(40,12,8,.72); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 5; }
+  .overlay[hidden] { display: none; }
+  .card { background: #fff4ee; color: #3b1d14; border-radius: 22px; padding: 24px; max-width: 360px; text-align: center; }
+  .card h1 { font-size: 30px; margin-bottom: 8px; }
+  .card p { font-size: 14px; line-height: 1.5; margin-bottom: 12px; }
+  .card button { border: 0; border-radius: 99px; background: #d6455d; color: #fff; font: 700 17px system-ui, sans-serif; padding: 13px 30px; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="hud">
+  <div class="pill">Úroveň <span id="lvl">1</span></div>
+  <div class="pill">💥 <span id="score">0</span></div>
+  <div class="pill">Zbývá <span id="left">0</span></div>
+  <div class="meter"><span>Podráždění</span><div><i id="irr"></i></div></div>
+</div>
+<div id="toast"></div>
+<div class="bar" id="bar">
+  <button data-tool="fingers" class="sel"><b>🤏</b>Prsty</button>
+  <button data-tool="needle" hidden><b>🪡</b>Jehla</button>
+  <button data-tool="swabs" hidden><b>🥢</b>Tyčinky</button>
+  <button data-tool="loop" hidden><b>➰</b>Smyčka</button>
+  <button data-tool="compress" hidden><b>♨️</b>Obklad</button>
+  <button data-tool="pad" hidden><b>🧴</b>Tampon</button>
+  <button id="toolsBtn"><b>🧰</b>Pomůcky</button>
+</div>
+<div class="overlay" id="start">
+  <div class="card">
+    <h1>Mačkárna</h1>
+    <p><strong>Podrž prst</strong> na beďaru a mačkej, dokud nevybuchne. Realističtější je <strong>štípnout dvěma prsty</strong>.</p>
+    <p>Když to nepůjde, otevři <strong>Pomůcky</strong>.</p>
+    <p id="vibNote"></p>
+    <button id="go">Jdu mačkat</button>
+  </div>
+</div>
+<div class="overlay" id="done" hidden>
+  <div class="card">
+    <h1>Čistá pleť!</h1>
+    <p id="doneText"></p>
+    <button id="next">Další obličej</button>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('game'), ctx = cv.getContext('2d');
+const skin = document.createElement('canvas'), stains = document.createElement('canvas');
+const sctx = stains.getContext('2d');
+let W = 0, H = 0, DPR = 1, R = 30;
+
+let state = { level: 1, score: 0, irr: 0, tools: false, tool: 'fingers', pimples: [], started: false };
+let drops = [], lens = [], shake = 0, flash = 0;
+const pointers = new Map();
+let act = null; // probíhající stisk
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ---------- vibrace a zvuk ---------- */
+const canVib = 'vibrate' in navigator;
+function vib(p) { if (canVib) try { navigator.vibrate(p); } catch (e) {} }
+let ac = null;
+function audio() {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+  } catch (e) {}
+}
+function noise(dur, freq, vol, type = 'lowpass') {
+  if (!ac) return;
+  const n = Math.floor(ac.sampleRate * dur), buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = buf; f.type = type; f.frequency.value = freq; g.gain.value = vol;
+  s.connect(f).connect(g).connect(ac.destination); s.start();
+}
+function popSound(big) {
+  noise(big ? .3 : .12, big ? 900 : 2200, big ? 1 : .6);
+  if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+  o.frequency.setValueAtTime(big ? 320 : 600, t); o.frequency.exponentialRampToValueAtTime(50, t + .12);
+  g.gain.setValueAtTime(.6, t); g.gain.exponentialRampToValueAtTime(.001, t + .15);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .16);
+}
+
+/* ---------- pleť ---------- */
+function paintSkin() {
+  const g = skin.getContext('2d');
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const base = g.createRadialGradient(W * .45, H * .4, 20, W * .5, H * .5, Math.max(W, H) * .8);
+  base.addColorStop(0, '#eebba0'); base.addColorStop(.6, '#dca084'); base.addColorStop(1, '#b97a63');
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  const blob = (x, y, r, c) => {
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(200,100,90,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  };
+  const area = W * H;
+  for (let i = 0; i < 45; i++) blob(rand(0, W), rand(0, H), rand(20, 90), Math.random() < .6 ? 'rgba(196,84,80,.14)' : 'rgba(255,225,190,.16)');
+  // póry se světlou hranou
+  for (let i = 0; i < area / 140; i++) {
+    const x = rand(0, W), y = rand(0, H), r = rand(.5, 1.7);
+    g.fillStyle = 'rgba(255,230,210,.28)'; g.beginPath(); g.arc(x + .8, y + .9, r, 0, 7); g.fill();
+    g.fillStyle = `rgba(130,62,45,${rand(.12, .34)})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  // jemné rýhy a chloupky
+  g.lineWidth = .6;
+  for (let i = 0; i < area / 700; i++) {
+    const x = rand(0, W), y = rand(0, H);
+    g.strokeStyle = 'rgba(120,60,45,.12)';
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + rand(-12, 12), y + rand(-7, 7)); g.stroke();
+  }
+  g.strokeStyle = 'rgba(95,55,35,.28)';
+  for (let i = 0; i < area / 5000; i++) {
+    const x = rand(0, W), y = rand(0, H);
+    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 4, y - 6, x + rand(5, 11), y - rand(5, 12)); g.stroke();
+  }
+}
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  R = clamp(Math.min(W, H) * .075, 24, 42);
+  for (const c of [cv, skin, stains]) { c.width = W * DPR; c.height = H * DPR; }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  sctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  paintSkin();
+}
+
+/* ---------- pupínky ---------- */
+const TYPES = {
+  black: { size: .55, rate: .55, pts: 10 },
+  white: { size: .7,  rate: .62, pts: 15 },
+  pus:   { size: 1,   rate: .42, pts: 30 },
+  deep:  { size: 1.35, rate: .36, pts: 80 },
+};
+function newLevel() {
+  const n = 5 + state.level;
+  const kinds = ['deep', 'pus', 'black', 'white'];
+  while (kinds.length < n) {
+    const r = Math.random();
+    kinds.push(r < .36 ? 'black' : r < .6 ? 'white' : r < .86 ? 'pus' : 'deep');
+  }
+  state.pimples = [];
+  for (const type of kinds) {
+    let x, y, tries = 0;
+    do { x = rand(.12, .88); y = rand(.17, .8); tries++; }
+    while (tries < 200 && state.pimples.some(p => Math.hypot((p.x - x) * W, (p.y - y) * H) < R * 2.6));
+    state.pimples.push({ type, x, y, p: 0, popped: false, clean: false, pricked: false, soft: 0, age: 0, seed: rand(0, 6.28) });
+  }
+  sctx.clearRect(0, 0, W, H);
+  drops = []; lens = []; state.irr = 0; act = null;
+  hud();
+}
+const px = p => p.x * W, py = p => p.y * H, pr = p => R * TYPES[p.type].size;
+const ready = p => p.type !== 'deep' || p.pricked || p.soft >= 1;
+
+function hud() {
+  $('lvl').textContent = state.level;
+  $('score').textContent = state.score;
+  $('left').textContent = state.pimples.filter(p => !p.popped).length;
+}
+let toastT;
+function toast(msg, ms = 2400) {
+  $('toast').textContent = msg; $('toast').classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), ms);
+}
+function selectTool(t) {
+  state.tool = t; release();
+  document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('sel', b.dataset.tool === t));
+}
+function showTools(on) {
+  state.tools = on;
+  document.querySelectorAll('[data-tool]').forEach(b => { if (b.dataset.tool !== 'fingers') b.hidden = !on; });
+  if (!on) selectTool('fingers');
+}
+
+/* ---------- výbuch ---------- */
+function pop(p) {
+  const x = px(p), y = py(p), big = p.type === 'pus' || p.type === 'deep';
+  p.popped = true; p.age = 0; p.p = 0;
+  const n = { black: 8, white: 22, pus: 70, deep: 130 }[p.type];
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, 6.28), v = rand(40, big ? 520 : 220), red = Math.random() < (p.type === 'deep' ? .28 : .08);
+    drops.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - rand(40, 200), r: rand(1.5, big ? 6.5 : 3.5), life: rand(.18, .65),
+      c: red ? '#a5202a' : p.type === 'black' ? '#c9a35c' : Math.random() < .5 ? '#f4e6a1' : '#e8d27a' });
+  }
+  if (big) {
+    flash = 1; shake = p.type === 'deep' ? 18 : 10;
+    for (let i = 0; i < (p.type === 'deep' ? 9 : 4); i++) lens.push({ x: x + rand(-W * .4, W * .4), y: y + rand(-H * .25, H * .25), r: rand(5, 22), a: 1 });
+  }
+  popSound(big);
+  vib(p.type === 'deep' ? [250, 40, 180, 40, 120, 60, 60] : big ? [180, 30, 120, 40, 60] : [70, 30, 40]);
+  state.score += TYPES[p.type].pts;
+  hud();
+  if (state.pimples.every(q => q.popped)) {
+    setTimeout(() => {
+      const clean = state.pimples.filter(q => q.clean).length;
+      $('doneText').textContent = `Vymačkáno ${state.pimples.length}, vydezinfikováno ${clean}. Skóre ${state.score}.`;
+      $('done').hidden = false; vib([60, 60, 60, 60, 200]);
+    }, 1200);
+  } else if (state.tools && !p.clean) toast('Au! Přetři ranku tamponem 🧴 za body navíc', 1800);
+}
+
+/* ---------- ovládání ---------- */
+function focusPoint() {
+  const pts = [...pointers.values()];
+  if (pts.length >= 2) return { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2, two: true, dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) };
+  return pts.length ? { x: pts[0].x, y: pts[0].y, two: false, dist: 0 } : null;
+}
+function find(x, y, popped) {
+  let best = null, bd = 1e9;
+  for (const p of state.pimples) {
+    if (popped !== undefined && p.popped !== popped) continue;
+    const d = Math.hypot(px(p) - x, py(p) - y);
+    if (d < Math.max(pr(p) * 1.5, 34) && d < bd) { best = p; bd = d; }
+  }
+  return best;
+}
+function release() {
+  if (act) vib(0);
+  act = null;
+}
+function start() {
+  const f = focusPoint();
+  if (!f) return release();
+  const t = state.tool;
+  if (t === 'pad') return wipe(f.x, f.y);
+  const p = find(f.x, f.y, false);
+  if (!p) { release(); return; }
+  if (t === 'needle') {
+    if (p.pricked) return;
+    p.pricked = true; vib(45); noise(.05, 4000, .3, 'highpass');
+    state.irr = clamp(state.irr + 6, 0, 100);
+    sctx.fillStyle = 'rgba(150,20,30,.8)'; sctx.beginPath(); sctx.arc(px(p) + 2, py(p) + 2, 2.5, 0, 7); sctx.fill();
+    toast('Píchnuto. Teď prsty 🤏 nebo tyčinky 🥢');
+    return;
+  }
+  if (t === 'loop' && p.type !== 'black' && p.type !== 'white') { toast('Smyčka je jen na komedony'); return; }
+  act = { p, dist0: f.dist, two: f.two, t: 0, buzz: 0, stuck: 0, failed: false };
+}
+function wipe(x, y) {
+  sctx.save(); sctx.globalCompositeOperation = 'destination-out';
+  sctx.beginPath(); sctx.arc(x, y, R * 1.6, 0, 7); sctx.fill(); sctx.restore();
+  lens = lens.filter(l => Math.hypot(l.x - x, l.y - y) > R * 1.8);
+  state.irr = clamp(state.irr - .5, 0, 100);
+  const p = find(x, y, true);
+  if (p && !p.clean) { p.clean = true; state.score += 5; vib(25); toast('Vydezinfikováno +5', 900); hud(); }
+}
+const pos = e => ({ x: e.clientX, y: e.clientY });
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); audio();
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  pointers.set(e.pointerId, pos(e));
+  start();
+});
+cv.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, pos(e));
+  if (state.tool === 'pad') wipe(e.clientX, e.clientY);
+});
+function up(e) {
+  pointers.delete(e.pointerId);
+  if (!pointers.size) release();
+}
+cv.addEventListener('pointerup', up);
+cv.addEventListener('pointercancel', up);
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => selectTool(b.dataset.tool)));
+$('toolsBtn').addEventListener('click', () => showTools(!state.tools));
+$('go').addEventListener('click', () => { audio(); vib(60); state.started = true; $('start').hidden = true; });
+$('next').addEventListener('click', () => { state.level++; $('done').hidden = true; newLevel(); });
+if (!canVib) $('vibNote').textContent = 'Tenhle prohlížeč neumí vibrace (např. Safari na iPhonu). Zkus Chrome na Androidu.';
+
+/* ---------- simulace ---------- */
+function update(dt) {
+  if (act) {
+    const { p } = act, f = focusPoint();
+    if (!f || p.popped) release();
+    else if (state.tool === 'compress') {
+      p.soft = Math.min(1, p.soft + dt / 1.8); act.buzz -= dt;
+      if (act.buzz <= 0) { vib(15); act.buzz = .4; }
+      if (p.soft >= 1) { toast(p.type === 'deep' ? 'Změklo to a udělala se hlavička!' : 'Změklé, půjde to snáz'); vib([40, 40, 40]); release(); }
+    } else {
+      act.t += dt;
+      let mult = 1;
+      if (f.two && act.two && act.dist0 > 0) mult = 1 + clamp(1 - f.dist / act.dist0, 0, .7) * 3;
+      else if (f.two && !act.two) { act.two = true; act.dist0 = f.dist; }
+      if (state.tool === 'swabs') mult *= 1.3;
+      if (state.tool === 'loop') mult *= 2.2;
+      if (p.soft >= 1) mult *= 1.3;
+      const cap = ready(p) ? 1 : .72;
+      p.p = Math.min(cap, p.p + dt * TYPES[p.type].rate * mult);
+      const harsh = state.tool === 'fingers' ? 9 : state.tool === 'swabs' ? 3 : 2;
+      // u tvrdého beďaru se podráždění zastaví na 60, ať po pomůckách zbude rezerva
+      if (ready(p) || state.irr < 60) state.irr = clamp(state.irr + dt * harsh, 0, 100);
+      act.buzz -= dt;
+      if (act.buzz <= 0) {
+        vib(Math.round(12 + p.p * p.p * 110));
+        if (Math.random() < p.p) noise(.07, 350 + p.p * 500, .12 + p.p * .15);
+        act.buzz = .2 - p.p * .08;
+      }
+      if (p.p >= 1) { pop(p); release(); }
+      else if (p.p >= cap - .001) {
+        act.stuck += dt;
+        if (act.stuck > .7 && !act.failed) {
+          act.failed = true; vib([30, 50, 30]);
+          if (!state.tools) { showTools(true); toast('Nejde to ven! Otevřely se pomůcky: nahřej ♨️ nebo píchni 🪡', 4000); }
+          else toast('Pořád nic. Nejdřív obklad ♨️ nebo jehla 🪡', 3000);
+        }
+      }
+      if (state.irr >= 100) {
+        state.irr = 55; state.score = Math.max(0, state.score - 25); hud();
+        toast('Kůže je podrážděná! −25. Dej jí chvilku.', 3000); vib([200, 80, 200]); release();
+      }
+    }
+  }
+  for (const p of state.pimples) {
+    if (p.popped) p.age += dt;
+    else if (!act || act.p !== p) p.p = Math.max(0, p.p - dt * .25);
+  }
+  if (!act) state.irr = Math.max(0, state.irr - dt * 5);
+  for (const d of drops) {
+    d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 700 * dt; d.life -= dt;
+    if (d.life <= 0) {
+      sctx.fillStyle = d.c; sctx.globalAlpha = .85;
+      sctx.beginPath(); sctx.ellipse(d.x, d.y, d.r * 1.15, d.r, Math.atan2(d.vy, d.vx), 0, 7); sctx.fill();
+      sctx.globalAlpha = 1;
+    }
+  }
+  drops = drops.filter(d => d.life > 0);
+  for (const l of lens) { l.y += dt * 14; l.a -= dt * .12; }
+  lens = lens.filter(l => l.a > 0);
+  shake *= Math.pow(.02, dt); flash = Math.max(0, flash - dt * 4);
+  $('irr').style.width = state.irr + '%';
+}
+
+/* ---------- kreslení ---------- */
+function glow(x, y, r, c0, c1) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, c0); g.addColorStop(1, c1);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+}
+function dot(x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, 7); ctx.fill(); }
+
+function drawPimple(p, time) {
+  const r = pr(p), jit = p.p > .6 ? (p.p - .6) * 5 : 0;
+  const x = px(p) + Math.sin(time * 60) * jit, y = py(p) + Math.cos(time * 53) * jit;
+  if (p.popped) {
+    const fade = clamp(1 - p.age / (p.clean ? 6 : 30), .25, 1);
+    ctx.globalAlpha = fade;
+    glow(x, y, r * 1.5, 'rgba(190,45,45,.7)', 'rgba(190,45,45,0)');
+    dot(x, y, r * .28, p.clean ? '#b4584c' : '#7d141c');
+    if (!p.clean) dot(x - r * .08, y - r * .08, r * .08, 'rgba(255,190,190,.8)');
+    ctx.globalAlpha = 1;
+    return;
+  }
+  const s = 1 + p.p * .35;
+  if (p.type === 'black') {
+    glow(x, y, r * 1.7 * s, `rgba(185,70,60,${.2 + p.p * .5})`, 'rgba(185,70,60,0)');
+    glow(x - r * .15, y - r * .2, r * .9 * s, 'rgba(255,215,190,.75)', 'rgba(215,140,115,0)');
+    dot(x, y, r * .36, 'rgba(90,45,30,.45)');
+    dot(x, y, r * .27, '#2e1d14');
+    if (p.p > .3) worm(x, y, r, (p.p - .3) / .7, '#e9cf8f', '#2e1d14');
+    return;
+  }
+  const deep = p.type === 'deep', head = p.type !== 'deep' || p.soft >= 1;
+  glow(x, y, r * 2 * s, `rgba(186,40,44,${(deep ? .72 : .55) + p.p * .25})`, 'rgba(186,40,44,0)');
+  // vypouklý kopeček se stínem a leskem
+  glow(x + r * .18, y + r * .24, r * 1.15 * s, 'rgba(110,30,25,.45)', 'rgba(110,30,25,0)');
+  glow(x - r * .2, y - r * .25, r * s, deep ? '#e47f74' : '#f2a18e', 'rgba(205,85,80,.12)');
+  if (head) {
+    const hr = r * (p.type === 'white' ? .36 : .42) * (1 + p.p * .5);
+    dot(x, y, hr * 1.18, 'rgba(225,150,90,.7)');
+    glow(x - hr * .3, y - hr * .3, hr * 1.25, p.type === 'white' ? '#fffaf0' : '#fff6c2', p.type === 'white' ? 'rgba(236,220,190,.85)' : 'rgba(222,188,70,.9)');
+    if (p.p > .72) worm(x, y, r, (p.p - .72) / .28 * .6, '#f4e49a', null);
+  }
+  dot(x - r * .3 * s, y - r * .34 * s, r * .11, 'rgba(255,255,255,.8)');
+  if (p.pricked) dot(x + 2, y + 2, 3, '#85101a');
+  if (p.soft > 0 && p.soft < 1) {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y, r * 1.5, -1.57, -1.57 + p.soft * 6.28); ctx.stroke();
+  }
+}
+// hlen/maz lezoucí ven z póru
+function worm(x, y, r, k, c, tip) {
+  const L = r * 2.6 * k, ex = x + Math.sin(k * 7) * r * .35, ey = y - L;
+  ctx.lineCap = 'round'; ctx.strokeStyle = c; ctx.lineWidth = r * .3;
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - r * .5 * k, y - L * .6, ex, ey); ctx.stroke();
+  if (tip) dot(ex, ey, r * .17, tip);
+}
+
+function finger(x, y, angle, press) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+  const w = R * 1.9;
+  glow(0, 0, R * 1.3, `rgba(90,30,20,${.25 + press * .3})`, 'rgba(90,30,20,0)');
+  const g = ctx.createLinearGradient(0, -w / 2, 0, w / 2);
+  g.addColorStop(0, '#f6cbb0'); g.addColorStop(.5, '#e9ac8d'); g.addColorStop(1, '#bd7a60');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(R * 9, -w * .62); ctx.lineTo(w / 2, -w / 2); ctx.arc(w / 2, 0, w / 2, -1.57, 1.57, true); ctx.lineTo(R * 9, w * .62); ctx.fill();
+  ctx.fillStyle = 'rgba(255,215,210,.85)';
+  ctx.beginPath(); ctx.ellipse(w * .55, -w * .06, w * .42, w * .26, 0, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function swab(x, y, angle) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+  ctx.strokeStyle = '#e8e2d8'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(R * .5, 0); ctx.lineTo(R * 7, 0); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(70,20,10,.45)'; ctx.shadowBlur = 8;
+  ctx.beginPath(); ctx.ellipse(R * .45, 0, R * .6, R * .36, 0, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function drawTools() {
+  if (!act) return;
+  const { p } = act, x = px(p), y = py(p), r = pr(p), gap = r * (1.55 - p.p * .95);
+  if (state.tool === 'fingers') { finger(x - gap, y + 4, Math.PI - .25, p.p); finger(x + gap, y + 4, .25, p.p); }
+  else if (state.tool === 'swabs') { swab(x - gap * .7, y + 3, Math.PI - .45); swab(x + gap * .7, y + 3, .45); }
+  else if (state.tool === 'loop') {
+    ctx.strokeStyle = '#d9dee3'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.ellipse(x, y, r * (.95 - p.p * .35), r * (.7 - p.p * .25), .6, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + r * .7, y + r * .55); ctx.lineTo(x + R * 4, y + R * 3.4); ctx.lineWidth = 7; ctx.stroke();
+  } else if (state.tool === 'compress') {
+    ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - r * 1.7, y - r * 1.7, r * 3.4, r * 3.4, r * .7) : ctx.rect(x - r * 1.7, y - r * 1.7, r * 3.4, r * 3.4); ctx.fill();
+  }
+  if (state.tool !== 'compress') {
+    ctx.strokeStyle = p.p > .85 ? '#ef476f' : '#ffd166'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(x, y - r * 3.2, R * .55, -1.57, -1.57 + p.p * 6.28); ctx.stroke();
+  }
+}
+
+function draw(time) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.save();
+  ctx.translate(rand(-1, 1) * shake, rand(-1, 1) * shake);
+  if (act && state.tool !== 'compress') { // kůže se pod stiskem vytahuje
+    const x = px(act.p), y = py(act.p), z = 1 + act.p.p * .025;
+    ctx.translate(x, y); ctx.scale(z, z); ctx.translate(-x, -y);
+  }
+  ctx.drawImage(skin, 0, 0, W, H);
+  if (state.irr > 5) { ctx.fillStyle = `rgba(200,40,40,${state.irr / 100 * .2})`; ctx.fillRect(0, 0, W, H); }
+  for (const p of state.pimples) drawPimple(p, time);
+  ctx.drawImage(stains, 0, 0, W, H);
+  if (act && state.tool !== 'compress') { // záhyby od stisku
+    const x = px(act.p), y = py(act.p), r = pr(act.p);
+    ctx.strokeStyle = `rgba(120,45,35,${act.p.p * .55})`; ctx.lineWidth = 2;
+    for (const s of [-1, 1]) for (const o of [-.6, 0, .6]) {
+      ctx.beginPath(); ctx.moveTo(x + o * r * .5, y + s * r * 1.1); ctx.quadraticCurveTo(x + o * r, y + s * r * 1.8, x + o * r * 2.1, y + s * r * 2.3); ctx.stroke();
+    }
+  }
+  drawTools();
+  for (const d of drops) dot(d.x, d.y, d.r, d.c);
+  ctx.restore();
+  for (const l of lens) {
+    ctx.globalAlpha = clamp(l.a, 0, 1) * .85;
+    dot(l.x, l.y, l.r, '#efdc8c'); dot(l.x, l.y + l.r * 1.3, l.r * .4, '#efdc8c'); dot(l.x - l.r * .3, l.y - l.r * .3, l.r * .25, '#fffbe0');
+    ctx.globalAlpha = 1;
+  }
+  if (flash > 0) { ctx.fillStyle = `rgba(255,250,220,${flash * .45})`; ctx.fillRect(0, 0, W, H); }
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  update(dt); draw(now / 1000);
+  requestAnimationFrame(loop);
+}
+
+addEventListener('resize', () => { release(); resize(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pointers.clear(); release(); } });
+
+function boot(saved) {
+  resize();
+  if (saved && saved.pimples && saved.pimples.length) {
+    state = saved; $('start').hidden = state.started;
+    const tool = state.tool; showTools(state.tools); selectTool(tool); hud();
+    if (state.pimples.every(p => p.popped)) $('done').hidden = false;
+  } else newLevel();
+  requestAnimationFrame(loop);
+}
+window.claude?.hot?.snapshot(() => state);
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
+</script>
+</body>
+</html>
