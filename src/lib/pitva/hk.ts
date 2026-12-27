@@ -83,7 +83,7 @@ const LIST: MuscleSource[] = [
 {id:'ecr',med:1,lat:'m. extensor carpi radialis',l:1,act:{carp:32,elb:8},
  a:'h-179,368 r-195,402 r-197,440 r-193,482 r-185,520 r-179,548',
  b:'h-174,371 r-172,408 r-174,448 r-175,490 r-176,524 r-177,548',
- ten:['r-179,570 r-178,596 c-173,620 c-174,640'],w0:8,w1:3,sp:1.4,tf:70,
+ ten:['r-179,570 r-178,596 c-173,620 c-175,640','c-173,620 c-167,628 c-164,639'],w0:8,w1:3,sp:1.4,tf:70,
  z:'hřeben nad zevním kondylem pažní kosti',u:'2. a 3. záprstní kost',f:'Natahuje zápěstí a pomáhá ohýbat loket.'},
 {id:'edc',lat:'m. extensor digitorum communis',l:1,act:{carp:28},
  a:'h-168,388 r-180,419 r-179,458 r-174,500 r-168,542',
