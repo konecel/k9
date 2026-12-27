@@ -98,11 +98,51 @@ export const LIMB = {
 /** pánev: lopata kyčelní je strmější a kratší, sedací kost míří skoro vodorovně */
 const ILIUM = bone([191, 110], [298, 178], [274, 110], [343, 207], 1.05)
 const ISCHIUM = bone([298, 178], [411, 207], [343, 207], [411, 215], 0.85)
-function pelvis(x: number, y: number): XY {
+/** pánevní kost má širokou zaoblenou lopatu, užší tělo a delší sedací kost s hrbolem; body svalů a úponů
+ *  na ní zapsané se posunou s ní (řádky [x, y v původní kresbě, nový x, y v postoji]); kloubní jamka se nehýbe */
+const HIP_SHAPE = spline([
+  // lopata kyčelní kosti: hrbol křížový, hřeben a hrbol kyčelní
+  [214, 88, 276, 93], [188, 104, 247, 101], [188, 118, 235, 118], [202, 141, 243, 144], [240, 100, 310, 111], [219, 120, 283, 119],
+  // tělo kyčelní kosti a velký sedací zářez
+  [238, 156, 281, 167], [266, 130, 320, 141], [275, 204, 315, 217],
+  // kloubní jamka
+  [298, 178, 343, 207],
+  // sedací trn, malý zářez a sedací hrbol
+  [297, 146, 340, 165], [321, 150, 356, 176], [356, 176, 386, 190], [395, 190, 412, 190], [411, 207, 423, 206], [390, 221, 396, 224],
+  // stydká kost, spona a ucpaný otvor
+  [303, 230, 333, 242], [340, 235, 366, 245], [315, 203, 358, 224], [346, 189, 374, 217], [365, 217, 386, 228], [334, 230, 368, 235],
+])
+/** obrys původní pánevní kosti, zjednodušený na mnohoúhelník */
+const OLD_HIP = [[214, 88], [188, 104], [188, 118], [202, 141], [238, 156], [262, 176], [275, 204], [290, 228], [303, 230], [340, 235], [390, 221], [411, 207], [395, 190], [370, 185], [342, 166], [321, 150], [297, 146], [266, 130], [240, 100]]
+/** pánev bez nového tvaru kosti */
+function pelvisBase(x: number, y: number): XY {
   const w = smooth((x - 268) / 60), [a, b] = [mul(ILIUM, [x, y]), mul(ISCHIUM, [x, y])]
   // měkké body třísla (břišní svaly pod a před kyčelní kostí) se posunou k přesunuté stydké kosti
   const belly = smooth((y - 188) / 30) * smooth((262 - x) / 50)
   return [a[0] + w * (b[0] - a[0]) + 34 * belly, a[1] + w * (b[1] - a[1]) + 6 * belly]
+}
+function pelvis(x: number, y: number): XY {
+  const [X, Y] = pelvisBase(x, y)
+  // hřeben lopaty se posouvá nejvíc, svaly před ním proto doznívají na delší vzdálenosti, ať se nezlomí;
+  // bod mimo kost se posune jako nejbližší bod kosti, jen slaběji
+  const [k, qx, qy] = onBone(OLD_HIP, x, y, 24 + Math.min(16, Math.max(0, 232 - x)))
+  if (!k) return [X, Y]
+  const [nx, ny] = HIP_SHAPE(qx, qy), [ox, oy] = pelvisBase(qx, qy)
+  return [X + (nx - ox) * k, Y + (ny - oy) * k]
+}
+
+/** váha bodu na kosti (uvnitř obrysu 1, do vzdálenosti `reach` od něj plynule klesá k 0) a nejbližší bod kosti */
+function onBone(outline: number[][], x: number, y: number, reach = 24): [number, number, number] {
+  let inside = false, near = Infinity, qx = x, qy = y
+  outline.forEach(([ax, ay], i) => {
+    const [bx, by] = outline[(i + 1) % outline.length]
+    if (ay > y !== by > y && x < ax + (y - ay) / (by - ay) * (bx - ax)) inside = !inside
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)))
+    const px = ax + t * (bx - ax), py = ay + t * (by - ay), dist = Math.hypot(x - px, y - py)
+    if (dist < near) [near, qx, qy] = [dist, px, py]
+  })
+  const k = inside ? 1 : Math.max(0, 1 - near / reach)
+  return [k * k * (3 - 2 * k), inside ? x : qx, inside ? y : qy]
 }
 
 /** hladká křivka daná body (monotónní kubická interpolace), za krajními body pokračuje rovně */
@@ -178,14 +218,7 @@ const RESHAPE = spline([
 const OLD_BLADE = [[-272, 246], [-284, 208], [-294, 170], [-288, 134], [-262, 96], [-215, 92], [-166, 104], [-131, 134], [-182, 182], [-240, 240], [-262, 264]]
 /** posun platí na kosti a do vzdálenosti 24 od ní postupně slábne, body dál (krk, hřbet) zůstávají */
 function onBlade(x: number, y: number): [number, number] {
-  let inside = false, near = Infinity
-  OLD_BLADE.forEach(([ax, ay], i) => {
-    const [bx, by] = OLD_BLADE[(i + 1) % OLD_BLADE.length]
-    if (ay > y !== by > y && x < ax + (y - ay) / (by - ay) * (bx - ax)) inside = !inside
-    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)))
-    near = Math.min(near, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)))
-  })
-  const k = inside ? 1 : Math.max(0, 1 - near / 24), w = k * k * (3 - 2 * k)
+  const [w] = onBone(OLD_BLADE, x, y)
   if (!w) return [x, y]
   const [nx, ny] = RESHAPE(x, y)
   return [x + (nx - x) * w, y + (ny - y) * w]

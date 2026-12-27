@@ -354,7 +354,8 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
       return { x: medial ? base.x * 2 + base.w - r.x - r.width : r.x, y: r.y, w: r.width, h: r.height }
     })
     const free = (x: number, y: number) => marks.every((r) => x > r.x + r.w + 9 * k || x + W < r.x - 9 * k || y > r.y + r.h + 9 * k || y + H < r.y - 9 * k)
-    const place = [by, up, down, top, bottom].flatMap((y) => [bx, left, right].map((x): XY => [x, y]))
+    // když značky stojí hned nad svalem i pod ním, popisek se posune o kus níž, než aby skočil na kraj obrázku
+    const place = [by, up, down, down + H, down + 2 * H, top, bottom].flatMap((y) => [bx, left, right].map((x): XY => [x, y]))
       .find(([x, y]) => y >= top && y <= bottom && free(x, y))
     if (place) [bx, by] = place
     const set = (el: Element, o: Record<string, number>) => {

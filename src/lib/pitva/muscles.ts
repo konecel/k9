@@ -225,7 +225,7 @@ const PK: MuscleSource[] = [
  ax:'f321,169 f321,175',
  z:'hřeben a hýžďová plocha kosti kyčelní',u:'velký chocholík',f:'Nejsilnější natahovač kyčle.'},
 {id:'gls',lat:'m. gluteus superficialis',l:1,act:{hip:-20},bk:.6,
- a:'p306,123 p304,143 p302,164 f300,184 f303,204',b:'p330,134 p339,152 f344,172 f332,190 f317,207',oc:'p324,126 p312,117',
+ a:'x296,121 p304,143 p302,164 f300,184 f303,204',b:'x323,134 p339,152 f344,172 f332,190 f317,207',oc:'x320,125 x306,119',
  w0:8,w1:5,
  ax:'f307,215 f306,219',
  z:'křížová kost a první ocasní obratle, zčásti sakrotuberální vaz',u:'hýžďová drsnatina (tuberositas glutea) pod velkým chocholíkem',f:'Natahuje kyčel.'},
@@ -233,7 +233,7 @@ const PK: MuscleSource[] = [
  a:'p197,111 p189,134 p195,170 f189,214 f202,258 f216,300 f229,336 t236,364~.6 t240,386',b:'p212,111 p207,135 p213,171 f208,214 f221,256 f235,298 f248,332 t256,358~.6 t259,380',oc:'p205,105',
  z:'hřeben a přední spodní trn kosti kyčelní, bederní povázka',u:'pod kolenem do povázky, zevnitř k hřebeni holenní kosti',f:'Ohýbá kyčel a koleno.'},
 {id:'sar',med:1,lin:1,lat:'m. sartorius (pars cranialis)',l:1,act:{hip:26,stifle:10},bk:.8,
- a:'p184,109 p172,128 p176,166 f165,212 f176,257 f189,301 f203,338 k212,355',b:'p195,108 p185,130 p189,166 f180,212 f192,256 f204,297 f214,331 k220,349',oc:'p190,102',
+ a:'p184,109 p149,137 p170,169 f165,212 f176,257 f189,301 f203,338 k212,355',b:'p195,108 p185,130 p189,166 f180,212 f192,256 f204,297 f214,331 k220,349',oc:'p190,102',
  z:'hřeben a přední spodní trn kosti kyčelní, bederní povázka',u:'do povázky nad kolenem',f:'Ohýbá kyčel a natahuje koleno.'},
 ]
 

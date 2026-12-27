@@ -102,7 +102,7 @@ const LIST: MuscleSource[] = [
  af:['x-130,386 x-92,372','x-80,390 x-40,336','x-20,324 x30,272','x50,262 p154,214'],
  z:'4./5. až 13. žebro a hrudní a bederní povázka',u:'linea alba a stydká kost',f:'Břišní lis: stahuje břicho, ohýbá hřbet, ukloní trup a pomáhá při výdechu.'},
 {id:'sphani',lat:'m. sphincter ani externus',l:1,act:{},swell:1,
- a:'p412,182 p418,195 p416,208',b:'p424,184 p431,197 p428,210',
+ a:'p434,177 p441,193 p437,207',b:'p450,183 p458,198 p451,212',
  z:'ocasní povázka',u:'obepíná řitní otvor',f:'Svírá řitní otvor.',note:'Svírá řitní otvor.'},
 {id:'cutr',lat:'m. cutaneus trunci',l:1,ghost:1,act:{},swell:1,bk:.08,hatch:14,
  a:'x-282,104 x-120,92 x40,96 p160,128',b:'x-262,262 x-170,378 x-40,336 x50,262 p128,214',

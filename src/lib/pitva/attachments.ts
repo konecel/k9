@@ -73,7 +73,7 @@ export const ATTACHMENTS: Record<string, { o: string[]; i: string[] }> = {
   // ---------- pánevní končetina ----------
   // p pánev, F stehno, T bérec, M nárt (u,h: podíl délky kosti a posun dozadu), k čéška, m prsty
   glm: { o: [ILIAC_WING], i: ['F-0.07,17'] },
-  gls: { o: ['p262,118 p290,130 q318,141'], i: ['F0.14,15'] },
+  gls: { o: ['x297,122 x310,126 x322,134'], i: ['F0.14,15'] },
   glp: { o: ['p238,124 p262,138 p288,152 p272,166 p250,148 Z'], i: ['F-0.05,13'] },
   pir: { o: ['*p288,136 q324,141'], i: ['F-0.06,19'] },
   tfl: { o: ['+p193,130 p202,141'], i: [] },

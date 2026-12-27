@@ -212,7 +212,8 @@ function cervical([x, y, r]: (typeof CERVICAL)[number], i: number) {
   return `<g transform="translate(${cx} ${cy}) rotate(${r + dr}) scale(${i === 5 ? 1.5 : 1.32})">${turned(r + dr, () => cervicalShape(i))}</g>`
 }
 
-const SACRUM = 'M212 118L228 101C234 97 241 101 240 108C246 99 257 100 258 112C265 106 275 109 276 120C284 116 295 120 296 128L309 136C307 146 297 149 288 146L218 139Z'
+// křížová kost rovnou v souřadnicích postoje: tři trnové výběžky vyčnívají nad lopatou kyčelní a za ní
+const SACRUM = 'M229 129L246 112C251 106 258 107 260 113L267 112C266 99 273 90 281 92C288 94 288 103 286 111L290 111C290 97 297 89 305 91C313 94 312 102 308 111L313 114C314 106 320 103 327 105C333 108 333 113 329 119L336 123C341 128 342 135 338 140C332 146 320 147 306 147L237 147Z'
 /** ocasní obratle od kořene ke špičce: začátek a konec těla */
 const TAIL = [[310,138,329,140],[332,141,351,143],[354,144,372,147],[375,148,392,153],[395,154,411,160],[414,163,427,171],[430,174,440,185],[442,188,450,202],[452,206,458,221],[459,225,463,241],[464,245,467,262],[468,266,470,284],[470,288,472,306],[472,310,474,329],[474,333,476,352],[476,356,477,375],[478,379,479,398],[480,402,482,420],[483,424,486,441],[487,445,491,461],[492,465,496,480],[497,483,503,496],[505,499,514,508]]
 
@@ -220,9 +221,9 @@ const TAIL = [[310,138,329,140],[332,141,351,143],[354,144,372,147],[375,148,392
 function loin(a: Angles) {
   const back = (x: number, y: number) => turn(a.back * backShare(fit('x', x, y)[0]), J.back)
   return [[96,113,5],[133,116,9],[170,122,13],[204,130,17]].map(([x, y, r]) => g(back(x, y), vert(x, y, r))).join('')
-    + g(turn(a.back, J.back), B(bend(SACRUM, 'x'), {
+    + g(turn(a.back, J.back), B(SACRUM, {
       max: 8,
-      marks: [ridge(bend('M224 114C245 110 272 118 300 135', 'x'), 5, 2.2), ...[[236,120],[258,127],[281,133]].map(([x, y]) => {
+      marks: [ridge('M247 116C266 113 312 113 337 128', 5, 2.2), groove('M264 119C263 125 264 131 267 135', 1.4), groove('M288 119C287 126 288 133 291 138', 1.4), groove('M312 119C312 126 314 134 317 139', 1.4), ...[[236,120],[258,127],[281,133]].map(([x, y]) => {
         const [fx, fy] = fit('x', x, y)
         return pit(+fx.toFixed(1), +fy.toFixed(1), 3.2, 4.4)
       })],
@@ -396,33 +397,30 @@ function foreLimb(a: Angles, medial: boolean, blade = true) {
 }
 
 // ---------- pánevní končetina ----------
-const HIP_BONE='M214 88C198 92 188 104 188 118C188 130 192 138 202 141C220 146 238 156 250 166C262 176 270 190 275 204C280 218 290 228 303 230C320 232 340 235 356 231C370 227 382 222 390 221C398 221 408 215 411 207C414 199 406 190 395 190C383 190 370 185 356 176C342 166 334 156 321 150C312 146 304 144 297 146C286 148 274 142 266 130C260 118 252 106 240 100C232 92 223 86 214 88Z'
+// pánevní kost zevnějšku, rovnou v souřadnicích postoje (body svalů na ni převádí pose.ts)
+const HIP_BONE='M276 92C284 92 290 99 297 107C302 113 312 116 313 122C316 129 318 137 323 146C327 155 333 162 341 165C349 168 357 173 364 181C370 187 378 190 386 190C394 189 404 187 412 189C420 191 425 198 424 205C423 212 416 217 406 219C398 221 394 227 388 235C380 244 364 247 350 245C338 244 328 239 322 231C317 224 314 215 311 205C306 190 296 177 281 168C270 161 252 153 243 145C234 137 232 127 234 117C237 106 244 99 253 96C261 93 269 92 276 92Z'
 // pánevní kost s ucpaným otvorem, kterým je opravdu vidět skrz
-const HOLE='M365 217.2C361.1 230.6 347.2 236.6 334 230.6C320.8 224.6 311.1 208.8 315 202.8C318.9 189.4 332.8 183.4 346 189.4C359.2 195.4 368.9 204.4 365 217.2Z'
-const hipBone=(marks: Look['marks'])=>B(bend(HIP_BONE, 'p'), { max: 9, holes: [bend(HOLE, 'p')], marks }, bend(HIP_BONE + HOLE, 'p'))
-/** hrana na pánvi zapsaná v původní kresbě */
-const crest=(path: string, w=4, h=1.8)=>ridge(bend(path,'p'), w, h)
+const HOLE='M358 227C358 221 365 217 373 217C381 217 387 221 386 227C385 232 378 236 370 236C363 236 358 232 358 227Z'
+const hipBone=(marks: Look['marks'])=>B(HIP_BONE, { max: 9, holes: [HOLE], marks }, HIP_BONE + HOLE)
+// kloubní jamka kyčle (střed otáčení stehenní kosti)
+const SOCKET = J.hip.map((v) => +v.toFixed(1)) as XY
 // zevnitř: kloubní plocha pro křížovou kost, obloukovitá čára a spona pánevní; kloubní jamka je na druhé straně
-const pelvisInner=()=>{
-  const [x,y,r]=place('p',219,120)
-  return hipBone([
-    dip(ell(x,y,18,11,38+r), 1.6, 3, .14), crest('M201 108C212 111 226 120 235 133'),
-    crest('M234 139C252 160 266 184 278 212', 5, 2), crest('M303 225C322 229 344 231 362 227', 6, 2.4),
-    crest('M321 157C338 173 368 189 404 201'), crest('M317 204C325 195 349 196 365 209C368 219 356 225 343 224', 4, 1.6),
-  ])
-}
-const pelvis=()=>{
-  const [x,y]=place('p',298,178)
-  return hipBone([
-    // lopata kyčelní kosti je mírně prohloubená, na okraji zesílená
-    dip(bend('M206 102C226 112 250 140 262 164C242 160 218 146 202 130C195 118 197 106 206 102Z','p'), 3.5, 8, .05),
-    crest('M206 95C219 102 234 118 246 137C256 153 268 163 281 169'), crest('M197 110C205 129 217 142 232 151'),
-    crest('M212 91C198 97 191 108 191 123', 7, 2.8), crest('M321 157C338 173 368 189 404 201', 5, 2.2),
-    crest('M317 204C325 195 349 196 365 209C368 219 356 225 343 224', 4, 1.6),
-    // kloubní jamka kyčle
-    ridge(ell(x,y,16,16), 6, 3.4), { d: ell(x,y,13,13), h: -9, s: 2.4, k: .42 },
-  ])
-}
+const pelvisInner=()=>hipBone([
+  dip(ell(283, 119, 17, 12, 40), 1.6, 3, .14), ridge('M277 94C264 95 251 100 243 110C238 118 237 128 242 139', 5, 2),
+  ridge('M296 134C308 150 316 170 320 192C322 206 324 218 329 231', 5, 2), ridge('M329 239C342 245 360 245 373 239C380 234 386 228 392 224', 6, 2.4),
+  ridge('M346 170C362 183 390 195 420 201'), ridge('M357 222C362 213 381 212 389 222', 4, 1.6),
+])
+const pelvis=()=>hipBone([
+  // jáma pro hýžďové svaly na lopatě, zesílený hřeben a oba hrboly lopaty
+  dip('M274 100C289 104 299 115 306 130C311 143 312 153 305 157C294 159 280 150 265 141C251 133 242 125 246 113C252 103 263 98 274 100Z', 3.5, 8, .05),
+  ridge('M276 96C263 96 250 101 243 110C238 118 237 128 242 139', 6, 2.8), bump(243, 140, 6, 8, 2), bump(277, 97, 7, 5, 1.8),
+  // hýžďová čára na těle kyčelní kosti, hřbetní okraj, sedací trn, hrbol a stydká kost
+  ridge('M254 149C276 158 295 170 305 185C310 193 313 201 315 209', 4, 1.8), ridge('M286 99C294 108 306 114 311 122', 4, 1.8),
+  ridge('M343 168C355 175 366 189 390 194C402 196 412 195 420 199', 5, 2.2), ridge('M397 217C408 217 419 212 421 203', 4, 1.6), bump(413, 200, 8, 6, 1.8),
+  ridge('M325 231C333 240 348 243 366 242', 4, 1.6),
+  // kloubní jamka kyčle
+  ridge(ell(...SOCKET, 16, 16), 6, 3.4), { d: ell(...SOCKET, 13, 13), h: -9, s: 2.4, k: .42 },
+])
 const femur=()=>
    B('M-14-6C-16-17-3-20 4-11C6-19 12-24 18-19C25-13 22 2 18 14C16 24 19 30 14 40C9 52 9 80 8 100C7 125 7 145 12 165C16 172 25 176 26 188C27 200 15 209 2 205C-4 202-8 206-14 203C-23 198-23 184-20 170C-17 155-14 140-14 120C-14 90-12 60-12 40C-13 30-18 22-14 13C-11 8-13 3-14-6Z', {
     max: 11,
@@ -468,11 +466,13 @@ function hindLeg(a: Angles, medial: boolean) {
   }
 }
 
+/** okraj jamky přes hlavici stehenní kosti */
+const SOCKET_RIM = 'M325 209C326 189 343 185 350 189C352 190 354 192 355 196'
 function hindLimb(a: Angles, medial: boolean) {
   const B0 = turn(a.back, J.back), { thigh, shank } = hindLeg(a, medial)
   // zvenku sedí hlavice v jamce na pánvi; zevnitř je pánev před stehenní kostí
-  return (medial ? thigh + g(B0, pelvisInner()) : g(B0, pelvis()) + thigh + g(B0, line(bend('M281 185C274 166 290 155 304 157C311 159 316 162 318 167', 'p'), '#5d4c31', 2.2, .5) + line(bend('M281 185C274 166 290 155 304 157C311 159 316 162 318 167', 'p'), '#fff8e6', 1.4, .75, -.6, -1.2)))
-    + lig(a, 'p303,142 p355,167 p405,198', 3)
+  return (medial ? thigh + g(B0, pelvisInner()) : g(B0, pelvis()) + thigh + g(B0, line(SOCKET_RIM, '#5d4c31', 2.2, .5) + line(SOCKET_RIM, '#fff8e6', 1.4, .75, -.6, -1.2)))
+    + lig(a, 'x316,134 p400,198', 3)
     + shank
 }
 
@@ -511,7 +511,7 @@ const BACKDROP = `<defs><radialGradient id="pitva-bg" gradientUnits="userSpaceOn
   + `<rect x="-5000" y="-5000" width="10000" height="10000" fill="url(#pitva-bg)"/>`
 
 // ---------- obrys psa ----------
-const TOP = 'p72,82 p150,68 p232,83 p300,107 p352,119 q416,146~.5 q453,170 q475,214 q486,270 q490,340 q495,412 q505,462 q523,502 q522,517 q510,521 q497,507 q483,466 q471,412 q466,345 q463,276 q456,230 q448,209 p440,212'
+const TOP = 'p72,82 p150,68 p231,77 p295,102 p352,119 q416,146~.5 q453,170 q475,214 q486,270 q490,340 q495,412 q505,462 q523,502 q522,517 q510,521 q497,507 q483,466 q471,412 q466,345 q463,276 q456,230 q448,209 p453,211'
 const HIND = 'f437,262~.6 f408,330 t370,383~.35 t379,424 t387,466 m408,499 m398,524 m382,580 m373,640 m382,668 m370,698 m338,712 m300,713 m277,709 m289,692 m311,672 m331,640 m342,570 t336,524 t316,496 t270,450 t234,408 f205,376 f196,350 f180,300 f166,258~.5 f158,226~.2 p146,212'
 const PAW = 'r-123,500 r-133,570 c-126,596 c-138,618 c-146,660 c-134,690 c-148,713 c-180,714 c-231,716 c-240,705 c-228,689 c-204,664 c-188,620 r-190,575 r-198,490 r-204,425'
 const BELLY = 'x112,238 x70,263 x20,306 x-30,357 x-64,403 x-100,431 h-116,426~.5 r-116,450'
