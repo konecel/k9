@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { useSession } from './lib/auth'
 import { CLOUD_ENABLED } from './lib/cloud-config'
@@ -16,8 +16,11 @@ import ProfilePage from './pages/ProfilePage'
 import ReportPage from './pages/ReportPage'
 import StaticPage from './pages/StaticPage'
 
+// kresby svalů se stáhnou, až když je někdo otevře
+const PitvaPage = lazy(() => import('./pages/PitvaPage'))
+
 const navCls = ({ isActive }: { isActive: boolean }) =>
-  `rounded-md px-3 py-1.5 text-sm font-medium ${isActive ? 'bg-brand-soft text-brand' : 'text-muted hover:text-ink'}`
+  `rounded-md px-2 py-1.5 text-sm font-medium sm:px-3 ${isActive ? 'bg-brand-soft text-brand' : 'text-muted hover:text-ink'}`
 
 export default function App() {
   const session = useSession()
@@ -42,24 +45,25 @@ export default function App() {
   return (
     <div className="min-h-screen" data-trial={inTrial || undefined}>
       <header className="no-print sticky top-0 z-10 border-b border-line bg-white/90 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-3">
           <NavLink to="/" className="flex items-center gap-2 font-bold">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-sm text-white">K9</span>
             <span className="hidden sm:inline">Biomechanika</span>
           </NavLink>
-          <nav className="flex items-center gap-1">
+          <nav className="flex items-center gap-0.5 sm:gap-1">
             {(!CLOUD_ENABLED || signedIn || inTrial) && (
               <>
                 <NavLink to="/" end className={navCls}>Psi</NavLink>
                 <NavLink to="/breeds" className={navCls}>Plemena</NavLink>
+                <NavLink to="/pitva" className={navCls}>Pitva</NavLink>
               </>
             )}
             {!CLOUD_ENABLED && <span className="ml-2 rounded-full border border-line px-2 py-0.5 text-xs text-muted" title="Data jsou uložená jen v tomto prohlížeči">Místní režim</span>}
-            {inTrial && <button className="ml-2 rounded-md bg-brand px-3 py-1.5 text-sm font-medium text-white" onClick={() => { navigate('/'); trial.stop() }}>Přihlásit se</button>}
+            {inTrial && <button className="ml-1 rounded-md bg-brand px-2 py-1.5 text-sm font-medium text-white sm:ml-2 sm:px-3" onClick={() => { navigate('/'); trial.stop() }}>Přihlásit se</button>}
             {session && (
               <>
                 <span className="ml-2 hidden max-w-40 truncate text-xs text-muted md:inline">{session.user.email}</span>
-                <button className="rounded-md px-3 py-1.5 text-sm font-medium text-muted hover:text-ink" onClick={() => { navigate('/'); void supabase?.auth.signOut() }}>Odhlásit</button>
+                <button className="rounded-md px-2 py-1.5 text-sm font-medium text-muted hover:text-ink sm:px-3" onClick={() => { navigate('/'); void supabase?.auth.signOut() }}>Odhlásit</button>
               </>
             )}
           </nav>
@@ -85,6 +89,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/breeds" element={<Breeds />} />
+            <Route path="/pitva" element={<Suspense fallback={<p className="py-16 text-center text-sm text-muted">Načítám…</p>}><PitvaPage /></Suspense>} />
             <Route path="/dog/:id" element={<DogLayout />}>
               <Route index element={<ProfilePage />} />
               <Route path="anamnesis" element={<AnamnesisPage />} />

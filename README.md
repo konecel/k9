@@ -11,6 +11,10 @@ npm run dev
 
 Sestavení pro produkci: `npm run build`.
 
+## Pitva
+
+Stránka „Pitva“ ukazuje svaly pánevní končetiny z boku: ťuknutím se zobrazí latinský název, tažením se sval stáhne a klouby se pohnou, svaly lze po vrstvách odebírat. Data svalů jsou v `src/lib/pitva/muscles.ts`, kresba v `src/lib/pitva/drawing.ts`. Kresby jsou vlastní a zjednodušené, popisy ještě nejsou ověřené v Millerovi.
+
 ## Stav
 
 - Bez nastaveného Supabase běží aplikace v místním režimu: data jsou jen v prohlížeči na daném zařízení (záznamy v localStorage, fotky v IndexedDB).
