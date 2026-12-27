@@ -8,6 +8,7 @@
 // "h" paže, "r" předloktí, "c" tlapa, "n" krk, "d" hlava, "j" dolní čelist, "y" klenba bránice.
 // "F u,h" / "T" / "M" = podél stehna, bérce, nártu (u = 0..1 od horního kloubu, h = dozadu).
 // "~0.4" = bod sleduje svou kost jen ze 40 %, zbytek drží s kostí nad ní.
+// Souřadnice nejsou konečné: do postoje, ve kterém se pes kreslí, je převádí pose.ts (stejně jako kosti).
 // a, b = dva okraje svalu od začátku k úponu; oc, ic = tvar konce; to, ten = šlachy; apo, af = povázka;
 // ax = dráha k úponu pro výpočet délky; bk = jak moc se sval vyklene. Pořadí = pořadí kreslení uvnitř vrstvy.
 
@@ -22,7 +23,7 @@ export type { Joint }
 export type Region = 'hl' | 'tr' | 'hk' | 'pk'
 
 /** tvar jednoho bříška; ostatní vlastnosti přebírá od svalu */
-export interface Belly { a: string; b: string; oc?: string; ic?: string; ten?: string[]; w0?: number; w1?: number }
+export interface Belly { a: string; b: string; oc?: string; ic?: string; ten?: string[]; w0?: number; w1?: number; flow?: number }
 
 export interface MuscleSource {
   id: string
@@ -38,6 +39,9 @@ export interface MuscleSource {
   inner?: Belly
   /** další bříška téhož svalu, kreslí se přes první */
   also?: Belly | Belly[]
+  /** konce vedou na kosti, které se v postoji posunuly různě: od bodu s tímto číslem (0 = od začátku)
+   *  se body okrajů nedrží svých kostí, ale jdou za oběma konci (viz drawing.ts) */
+  flow?: number
   /** pohyb kloubů při plném stahu ve stupních, kladně po směru hodin */
   act: Partial<Record<Joint, number>>
   a: string
@@ -90,12 +94,12 @@ const PK: MuscleSource[] = [
  w0:10,w1:6,
  ax:'f271,210 f277,208',
  z:'bederní obratle a kost kyčelní',u:'malý chocholík stehenní kosti',f:'Hlavní ohýbač kyčle.'},
-{id:'glp',lat:'m. gluteus profundus',l:3,act:{hip:-15},bk:.5,
+{id:'glp',flow:0,lat:'m. gluteus profundus',l:3,act:{hip:-15},bk:.5,
  a:'p246,127 p262,148 p281,163 p296,172 f310,175',b:'p328,149 p329,157 p326,163 f324,168 f320,172',oc:'p310,139 p288,128 p265,121',
  w0:8,w1:6,
  ax:'f316,174 f321,170',
  z:'hýžďová plocha a tělo kosti kyčelní',u:'velký chocholík',f:'Natahuje kyčel.'},
-{id:'pir',lat:'m. piriformis',l:3,act:{hip:-16},
+{id:'pir',flow:0,lat:'m. piriformis',l:3,act:{hip:-16},
  a:'p296,122 p309,135 f321,148 f325,159',b:'p289,134 p295,150 f305,161 f316,167',oc:'p289,124',
  w0:8,w1:4,
  ax:'f321,164 f320,171',
@@ -141,13 +145,13 @@ const PK: MuscleSource[] = [
  ten:['k220,354 k218,356'],w0:9,w1:8,
  z:'přední plocha horní části stehenní kosti',u:'na čéšku a čéškovým vazem na hrbol holenní kosti',f:'Natahuje koleno.'},
 // střední vrstva
-{id:'add',med:2,lat:'mm. adductores',l:2,act:{hip:-14},bk:.4,
- a:'p302,237 f303,229 f302,221',b:'p373,234 f366,268 f340,300 f308,328 f284,344 f270,340',oc:'p356,242 p327,247',ic:'f293,240 f286,270 f277,306',
+{id:'add',flow:0,med:2,lat:'mm. adductores',l:2,act:{hip:-14},bk:.4,
+ a:'p312,237 f294,246',b:'p373,234 f366,268 f340,300 f308,328 f284,344 f270,340',oc:'p356,242 p327,247',ic:'f286,270 f277,306',
  z:'stydká a sedací kost a spona pánevní',u:'drsnina (facies aspera) a vnější hrana stehenní kosti',f:'Přitahuje končetinu a natahuje kyčel.'},
-{id:'sm',med:2,lat:'m. semimembranosus',l:2,act:{hip:-28,stifle:-12},bk:.5,
+{id:'sm',flow:0,med:2,lat:'m. semimembranosus',l:2,act:{hip:-28,stifle:-12},bk:.5,
  a:'p380,219 f364,234 f327,267 f293,303 f269,333 f262,348',b:'p393,225 f392,253 f362,295 f329,329 f299,351 f277,358',oc:'p387,213',
  ten:['f266,356 f260,361'],w0:8,w1:3,
- also:{a:'p393,224 f391,255 f365,297 f335,337 t313,367~.6 t297,379~.6',b:'p409,221 f431,252 f418,296 f392,338 t357,368~.6 t320,391~.6',oc:'p403,214',ten:['t303,386~.6 t297,389~.6'],w0:8,w1:3},
+ also:{flow:0,a:'p393,224 f391,255 f365,297 f335,337 t313,367~.6 t297,379~.6',b:'p409,221 f431,252 f418,296 f392,338 t357,368~.6 t320,391~.6',oc:'p403,214',ten:['t303,386~.6 t297,389~.6'],w0:8,w1:3},
  z:'spodní strana sedacího hrbolu',u:'přední bříško na vnitřní kondyl stehenní kosti, zadní na vnitřní kondyl holenní',f:'Natahuje kyčel a ohýbá koleno.'},
 {id:'rf',med:2,sp:1,lat:'m. rectus femoris',l:2,act:{hip:22,stifle:32},
  a:'p269,180 f228,204 f207,238 f198,277 f201,311 f212,333',b:'p276,192 f260,222 f246,260 f234,296 f226,320 f220,334',
@@ -194,7 +198,7 @@ const PK: MuscleSource[] = [
  a:'T.04,-17 T.11,-30 T.23,-34 T.37,-30 T.52,-22 T.65,-17 T.73,-15',b:'T.08,-3 T.2,-6 T.35,-8 T.5,-10 T.63,-10 T.73,-11',oc:'T.02,-9',
  ten:['T.82,-16 T.93,-19 t349,529 m345,551 m356,581'],w0:10,w1:3,
  z:'vnější kondyl a hřeben holenní kosti',u:'vnitřní strana: 1. zánártní kost a 1.–2. nártní kost',f:'Hlavní ohýbač hlezna.'},
-{id:'st',med:1,lat:'m. semitendinosus',l:1,act:{hip:-18,stifle:-45,hock:-12},
+{id:'st',flow:0,med:1,lat:'m. semitendinosus',l:1,act:{hip:-18,stifle:-45,hock:-12},
  a:'p400,209 f408,250 f391,294 t368,329~.12 t345,354~.3 t330,378~.55 t318,394~.8',b:'p415,208 p420,230 f433,264 f416,305 t394,342~.12 t371,368~.3 t351,390~.55 t332,406~.8',oc:'p410,199',
  ten:['t340,408~.8 t362,446 t377,476 m393,503'],w0:12,w1:2.4,
  ax:'t308,408~.8 t290,412 t270,402',

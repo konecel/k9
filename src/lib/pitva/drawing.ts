@@ -32,11 +32,30 @@ export interface Muscle extends Omit<MuscleSource, 'a' | 'b' | 'oc' | 'ic' | 'to
   deps: Joint[]
 }
 
+/** Sval mezi kostmi, které se v postoji posunuly různě: konce okrajů zůstávají na svých kostech a body mezi nimi
+ *  se posouvají plynule s oběma, takže se tvar z původní kresby nezkroutí. */
+function flow(m: Muscle, from: number) {
+  const old = (p: Pt): XY => [p.ox!, p.oy!], shift = (p: Pt): XY => [p.x - p.ox!, p.y - p.oy!]
+  const [a0, b0, a1, b1] = [m.a[from], m.b[from], m.a.at(-1)!, m.b.at(-1)!]
+  const O = mix(old(a0), old(b0), .5), I = mix(old(a1), old(b1), .5), ax = I[0] - O[0], ay = I[1] - O[1]
+  const dO = mix(shift(a0), shift(b0), .5), dI = mix(shift(a1), shift(b1), .5)
+  const place = (p: Pt, u: number, from: XY, to: XY) => {
+    const [x, y] = mix(from, to, u)
+    p.x = p.ox! + x
+    p.y = p.oy! + y
+  }
+  for (const edge of [m.a.slice(from), m.b.slice(from)]) {
+    const acc = len(edge.map(old)), d0 = shift(edge[0]), d1 = shift(edge.at(-1)!)
+    edge.forEach((p, i) => place(p, acc[i] / (acc.at(-1)! || 1), d0, d1))
+  }
+  for (const p of m.sep) place(p, Math.min(1, Math.max(0, ((p.ox! - O[0]) * ax + (p.oy! - O[1]) * ay) / (ax * ax + ay * ay || 1))), dO, dI)
+}
+
 const build = ({ inner, also, reg, att, ...s }: MuscleSource): Muscle => {
   // další tvary téhož svalu přebírají všechno kromě geometrie
-  const shared = { ...s, oc: undefined, ic: undefined, to: undefined, ten: undefined, apo: undefined, af: undefined, ax: undefined, sep: undefined }
+  const shared = { ...s, flow: undefined, oc: undefined, ic: undefined, to: undefined, ten: undefined, apo: undefined, af: undefined, ax: undefined, sep: undefined }
   const part = (belly: Belly) => build({ ...shared, reg, ...belly })
-  return {
+  const muscle: Muscle = {
     ...s,
     reg: reg ?? ['pk'],
     att: att && { o: att.o.map(spot), i: att.i.map(spot) },
@@ -46,6 +65,8 @@ const build = ({ inner, also, reg, att, ...s }: MuscleSource): Muscle => {
     inner: inner && part(inner),
     also: also ? [also].flat().map(part) : [],
   }
+  if (s.flow !== undefined) flow(muscle, s.flow)
+  return muscle
 }
 export const MUSCLES: Muscle[] = SOURCE.map(build)
 const SHAPES = MUSCLES.flatMap((m) => [m, ...(m.inner ? [m.inner] : []), ...m.also])
@@ -56,7 +77,7 @@ const points = (m: Muscle) => [m.a, m.b, m.oc, m.ic, m.ax, m.to, m.sep, m.apo, .
 const SOFT = new Set(['p', 'x', 's', 'n', 'd'])
 const mid = (p: Pt, q: Pt): XY => [(p.x + q.x) / 2, (p.y + q.y) / 2]
 for (const m of SHAPES) {
-  if (m.seg || !SOFT.has(m.a[0].b)) continue
+  if (m.seg || !(SOFT.has(m.a[0].b) || m.flow !== undefined)) continue
   const O = mid(m.a[0], m.b[0]), ma = m.a.at(-1)!, mb = m.b.at(-1)!,
     I: Pt = m.ax.at(-1) ?? m.ten[0]?.at(-1) ?? { b: ma.b, x: (ma.x + mb.x) / 2, y: (ma.y + mb.y) / 2, w: ma.w },
     x = I.x - O[0], y = I.y - O[1]

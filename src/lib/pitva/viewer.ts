@@ -14,14 +14,14 @@ export const MAX_ZOOM = 6
 interface Box { x: number; y: number; w: number; h: number }
 /** výřez každé oblasti v klidu; při přiblížení se měří od něj */
 const BOXES: Record<View, Box> = {
-  all: { x: -712, y: -164, w: 1258, h: 896 },
-  hl: { x: -718, y: -164, w: 462, h: 512 },
-  tr: { x: -370, y: 40, w: 868, h: 420 },
-  hk: { x: -505, y: -40, w: 600, h: 766 },
-  pk: { x: 62, y: 46, w: 470, h: 674 },
+  all: { x: -704, y: -112, w: 1256, h: 900 },
+  hl: { x: -694, y: -102, w: 548, h: 430 },
+  tr: { x: -404, y: -2, w: 878, h: 390 },
+  hk: { x: -496, y: -28, w: 608, h: 796 },
+  pk: { x: 140, y: 72, w: 402, h: 710 },
 }
 /** pohled zevnitř ukazuje jen samotnou končetinu */
-const INSIDE: Partial<Record<View, Box>> = { hk: { x: -350, y: 62, w: 290, h: 664 }, pk: BOXES.pk }
+const INSIDE: Partial<Record<View, Box>> = { hk: { x: -364, y: 68, w: 268, h: 700 }, pk: BOXES.pk }
 
 /** co dělá kladný a záporný úhel v každém kloubu */
 const WORDS: [Joint, string, string, string][] = [

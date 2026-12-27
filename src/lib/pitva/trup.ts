@@ -11,8 +11,10 @@ const along = (rib: XY[], f: number): XY => {
 /** mezižeberní prostory: pruh mezi sousedními žebry, o `inset` užší z každé strany */
 const spaces = (inset: number, top: number, end: number): Belly[] =>
   RIBS.slice(1).map((next, i) => {
-    const edge = (rib: XY[], dx: number) => [top, top + (end - top) * .33, top + (end - top) * .66, end].map((f) => along(rib, f)).map(([x, y]) => `x${(x + dx).toFixed(0)},${y.toFixed(0)}`).join(' ')
-    return { a: edge(RIBS[i], inset), b: edge(next, -inset) }
+    const edge = (rib: XY[], dx: number, to = end) => [top, top + (to - top) * .33, top + (to - top) * .66, to].map((f) => along(rib, f)).map(([x, y]) => `x${(x + dx).toFixed(0)},${y.toFixed(0)}`).join(' ')
+    // poslední žebro je volné a krátké: prostor u něj končí před ohybem, jinak by se okraje překřížily
+    const to = i === RIBS.length - 2 ? end - .34 : end
+    return { a: edge(RIBS[i], inset, to), b: edge(next, -inset, to) }
   })
 const external = spaces(3, .1, .97)
 const internal = spaces(5, .22, .99)
@@ -79,10 +81,10 @@ const LIST: MuscleSource[] = [
  a:'p195,92 x100,84 x0,90 x-90,98 x-190,102 x-280,112 x-350,138',b:'p207,126 x100,138 x0,136 x-90,142 x-190,146 x-280,156 x-344,170',oc:'p210,108',
  apo:'x-200,86 x-90,84 x0,82 x100,76 p188,80 p197,96 x100,104 x0,108 x-90,108 x-190,106',af:['x-180,96 x-130,86','x-100,104 x-40,84','x-10,106 x60,80','x80,102 p171,78'],
  z:'hřeben kosti kyčelní a trny bederních a hrudních obratlů',u:'příčné výběžky obratlů a žebra až po krk',f:'Nejsilnější natahovač páteře; při stahu jen na jedné straně ji ukloní.'},
-{id:'sacd',lat:'m. sacrocaudalis dorsalis',l:2,act:{tail:-24},swell:1,
+{id:'sacd',flow:0,lat:'m. sacrocaudalis dorsalis',l:2,act:{tail:-24},swell:1,
  a:'p224,102 p267,108 q322,126 q382,148 q448,180',b:'p227,118 p269,124 q320,142 q380,162 q446,186',
  z:'bederní obratle a křížová kost',u:'ocasní obratle shora',f:'Zvedá ocas.'},
-{id:'sacv',lat:'m. sacrocaudalis ventralis',l:2,act:{tail:22},swell:1,
+{id:'sacv',flow:0,lat:'m. sacrocaudalis ventralis',l:2,act:{tail:22},swell:1,
  a:'p245,140 p300,148 q360,161 q412,177 q448,189',b:'p248,156 p300,163 q356,174 q406,187 q444,194',
  z:'spodní strana křížové kosti',u:'ocasní obratle zespodu',f:'Sklápí ocas.'},
 // ---------- povrch ----------

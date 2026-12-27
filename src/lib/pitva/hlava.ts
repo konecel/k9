@@ -20,7 +20,7 @@ const LIST: MuscleSource[] = [
 {id:'rcap',lat:'m. rectus capitis dorsalis',l:3,act:{poll:14},swell:1,
  a:'n-442,46 n-460,18 d-482,-6',b:'n-446,60 n-466,34 d-478,10',
  z:'trn čepovce (axis)',u:'týlní kost',f:'Zvedá hlavu.'},
-{id:'obcr',lat:'m. obliquus capitis cranialis',l:3,act:{poll:11},swell:1,
+{id:'obcr',flow:0,lat:'m. obliquus capitis cranialis',l:3,act:{poll:11},swell:1,
  a:'n-470,54 n-481,30 d-482,4',b:'n-452,62 n-464,40 d-470,24',
  z:'křídlo nosiče (atlas)',u:'týlní hřeben',f:'Natahuje hlavu mezi lebkou a atlasem.'},
 {id:'obca',lat:'m. obliquus capitis caudalis',l:3,act:{},swell:1,
