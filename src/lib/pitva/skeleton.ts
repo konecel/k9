@@ -119,20 +119,30 @@ function ribcage(a: Angles) {
   return h
 }
 
-const thoracicSpine = ([x, y, inc, tip]: (typeof THORACIC)[number]) =>
-  B(bend(`M${x - 7} ${y - 8}L${x - 4 + inc} ${tip}C${x - 3 + inc} ${tip - 7} ${x + 7 + inc} ${tip - 6} ${x + 8 + inc} ${tip + 3}L${x + 8} ${y - 8}Z`, 'x'))
-const thoracicBody = ([x, y]: (typeof THORACIC)[number]) => {
+/** hrudní obratel jedním obrysem: trn, kloubní výběžky a tělo s jamkou pro žebro */
+const thoracic = ([x, y, inc, tip]: (typeof THORACIC)[number]) => {
   const [ox, oy] = fit('x', x + 2, y + 2)
-  return B(bend(`M${x - 12} ${y - 10}C${x - 5} ${y - 6} ${x + 5} ${y - 6} ${x + 12} ${y - 10}C${x + 15} ${y - 3} ${x + 15} ${y + 5} ${x + 12} ${y + 11}C${x + 5} ${y + 7} ${x - 5} ${y + 7} ${x - 12} ${y + 11}C${x - 15} ${y + 5} ${x - 15} ${y - 3} ${x - 12} ${y - 10}Z`, 'x')) + oval(+ox.toFixed(1), +oy.toFixed(1), 4, 3, '#8f8774', .55)
+  const tx = x - 4 + inc, base = y - 14, H = base - tip
+  // bod na přímce od paty trnu (u) k jeho vrcholu (v), t = 0 až 1
+  const along = (u: number, v: number, t: number) => `${(u + (v - u) * t).toFixed(1)} ${(base - H * t).toFixed(1)}`
+  return B(bend(`M${x - 13} ${y - 9}C${x - 12} ${y - 13} ${x - 10} ${y - 14} ${x - 8} ${base}C${along(x - 8, tx - 1, .35)} ${along(x - 8, tx - 1, .65)} ${tx - 1} ${tip + 1}`
+    + `C${tx} ${tip - 6} ${tx + 12} ${tip - 6} ${tx + 13} ${tip + 2}C${along(x + 9, tx + 13, .65)} ${along(x + 9, tx + 13, .35)} ${x + 9} ${base}C${x + 11} ${y - 14} ${x + 14} ${y - 13} ${x + 15} ${y - 10}`
+    + `C${x + 14} ${y - 7} ${x + 12} ${y - 6} ${x + 11} ${y - 5}C${x + 15} ${y} ${x + 15} ${y + 6} ${x + 12} ${y + 11}C${x + 5} ${y + 7} ${x - 5} ${y + 7} ${x - 12} ${y + 11}`
+    + `C${x - 15} ${y + 6} ${x - 15} ${y} ${x - 12} ${y - 5}C${x - 14} ${y - 6} ${x - 14} ${y - 8} ${x - 13} ${y - 9}Z`, 'x'))
+    // hrana dlouhého trnu, šev oblouku s tělem a jamka pro žeberní hrbolek
+    + (H > 26 ? line(bend(`M${tx + 4} ${tip + 4}L${x + 1} ${base - 3}`, 'x'), undefined, 1, .45) : '')
+    + line(bend(`M${x - 10} ${y - 4}C${x - 3} ${y - 2} ${x + 4} ${y - 2} ${x + 10} ${y - 4}`, 'x'), undefined, 1, .6)
+    + oval(+ox.toFixed(1), +oy.toFixed(1), 4, 3, '#8f8774', .55)
 }
 
-// bederní obratel: trn, tělo, příčný výběžek
+// bederní obratel: trn skloněný dopředu, kloubní výběžky a tělo jedním obrysem, přes něj příčný výběžek
 const vert = (x: number, y: number, r: number) => {
   const [cx, cy, dr] = place('x', x, y)
   return `<g transform="translate(${cx} ${cy}) rotate(${r + dr}) scale(1.08)">`
-  +B('M-11-9L-17-24C-15-30-3-31 1-26L9-9Z')
-  +B('M-17-11C-6-7 6-7 17-11C20-4 20 4 17 11C6 5-6 5-17 11C-20 4-20-4-17-11Z')
-  +B('M-3-1C-13 4-22 13-25 23C-19 27-8 15 9 3Z')+line('M-14-6C-4-3 6-3 14-6')+`</g>`
+  + B('M-18-11C-19-15-15-17-11-14C-13-18-15-22-16-26C-14-31-4-31 0-27C2-21 5-17 8-13C11-14 16-14 19-10C18-9 17-8 16-8C20-3 20 4 17 11C6 6-6 6-17 11C-20 4-20-5-18-11Z')
+  + line('M-13-27C-8-23-4-16-3-10', undefined, 1, .45) + line('M-15-5C-5-2 5-2 16-5', undefined, 1.1, .7) + line('M8-8L18-7', undefined, 1, .5)
+  + B('M-4-2C-13 3-21 12-26 23C-22 28-15 21-8 15C-2 10 4 6 10 3C7-1 1-3-4-2Z')
+  + line('M-19 20C-13 13-6 7 3 2', undefined, 1, .5) + `</g>`
 }
 
 /** krční obratle od 7. k 1.: střed a natočení */
@@ -194,8 +204,7 @@ const tail = (a: Angles): Layer => ({
 function trunkSpine(a: Angles) {
   const back = (x: number, y: number) => turn(a.back * backShare(fit('x', x, y)[0]), J.back)
   return ribcage(a)
-    + THORACIC.map((t) => g(back(t[0], t[1]), thoracicSpine(t))).join('')
-    + THORACIC.map((t) => g(back(t[0], t[1]), thoracicBody(t))).join('')
+    + THORACIC.map((t) => g(back(t[0], t[1]), thoracic(t))).join('')
     + [[-15,112,-1],[22,111,0],[59,111,2]].map(([x, y, r]) => g(back(x, y), vert(x, y, r))).join('')
 }
 
@@ -297,18 +306,31 @@ const RADIUS = 'M-178 400C-170 394-156 398-154 408C-154 416-160 422-160 434C-162
 const scapula = (medial: boolean) => B(SCAPULA) + cart('M-264 99C-224 84-172 96-133 127')
   + (medial
     ? line('M-256 118C-226 130-190 128-152 118', undefined, 2, .6) + line('M-262 240C-254 200-240 160-214 126') + line('M-266 232C-272 196-270 160-252 122') + line('M-254 240C-224 204-192 176-160 146') + oval(-279, 240, 5, 7, '#958d79', .8)
-    : B('M-193 96C-189 92-183 94-183 100C-201 141-233 190-252 221C-254 232-262 240-270 238C-274 232-270 226-264 222C-246 188-213 136-193 96Z', '#dbd4c4') + line('M-276 130C-268 170-266 200-270 218') + line('M-160 122C-190 160-220 200-240 224'))
+    : hollow('M-184 101C-190 122-202 142-212 156C-214 172-228 190-240 210C-248 222-248 232-254 238C-238 228-214 196-198 170C-190 152-180 126-176 108Z', '#8b826c', .26)
+      // hřeben lopatky: dole vyšší, uprostřed s hrbolem, končí nadpažkem s háčkovitým výběžkem
+      + B('M-192 96C-198 116-212 146-230 176C-243 198-256 216-266 229C-271 235-274 243-270 248C-266 250-262 244-261 238C-256 236-251 230-251 224C-243 212-232 192-221 178C-211 172-207 162-209 150C-201 132-190 114-184 100C-185 95-189 94-192 96Z')
+      + line('M-191 101C-199 120-213 148-230 176C-242 196-254 214-265 229', '#fffaf0', 2.4, .95)
+      + line('M-187 103C-198 134-224 180-252 221', undefined, 1, .45) + line('M-261 238C-259 232-255 228-251 224', undefined, 1, .7)
+      // krček lopatky, kloubní jamka a hrbol pro dvojhlavý sval
+      + line('M-278 214C-282 228-280 240-274 248', undefined, 1.1, .5) + line('M-270 258C-263 264-255 262-251 255', EDGE, 1.4, .9) + oval(-274, 250, 3.6, 4.6, '#e9e3d3', 1)
+      + line('M-280 140C-274 170-270 196-266 214') + line('M-156 124C-186 164-214 198-238 224'))
 const humerus = (medial: boolean) => B(HUMERUS)
   + (medial
     ? ball(-262, 256, 15) + line('M-280 240C-272 250-270 268-276 280') + oval(-146, 392, 7, 9, '#a19985', .9) + line('M-240 300C-216 322-196 348-178 366')
     : line('M-290 252C-282 262-270 266-256 262') + line('M-270 272C-258 290-244 298-230 308', undefined, 2.2, .7) + line('M-164 399a10 10 0 1 0 20 0a10 10 0 1 0-20 0', undefined, 1.1, .6) + oval(-154, 399, 3, 3, '#958d79', .7) + line('M-176 372C-166 380-162 388-164 398'))
 const forearm = () => B(ULNA) + B(RADIUS) + line('M-170 420C-172 470-170 530-168 582', undefined, 1, .45) + line('M-146 424C-150 470-150 530-151 582', undefined, 1, .45)
   + cart('M-178 406C-170 400-160 402-156 408') + line('M-126 376C-130 384-138 388-138 398')
+/** zápěstí: horní řada (vřetenní a loketní kost), přídatná kost trčící dozadu a dolní řada; kůstky na sebe těsně doléhají */
 const wrist = () =>
-  B('M-156 590C-148 584-134 586-132 594C-132 602-142 604-150 600C-154 598-158 596-156 590Z')
-  +B('M-182 600C-180 594-166 594-162 600C-160 608-168 614-176 612C-182 610-184 606-182 600Z')
-  +B('M-161 601C-155 598-148 602-150 608C-154 614-163 612-163 606Z')
-  +B('M-181 614C-173 611-160 612-156 618C-158 626-172 628-180 624Z')
+  // přídatná zápěstní kost, úpon ohýbače a natahovače na zápěstní straně
+  B('M-156 594C-150 588-140 585-135 589C-130 593-131 601-137 603C-142 604-146 601-150 604C-153 607-157 605-157 601Z')
+  // horní řada: kost vřeteno-prostřední a loketní
+  + B('M-184 601C-182 597-172 598-165 599C-163 604-163 609-167 612C-173 614-180 614-184 610C-186 607-186 604-184 601Z')
+  + B('M-165 599C-159 597-153 598-150 601C-148 606-150 611-155 613C-160 614-165 613-167 612C-163 609-163 604-165 599Z')
+  // dolní řada: II., III. a IV. zápěstní kost, na IV. se opírají vnější záprstní kosti
+  + B('M-184 613C-180 615-176 615-172 613C-171 617-171 621-173 625C-177 627-182 626-184 622Z')
+  + B('M-172 613C-169 614-166 613-163 613C-161 618-161 622-163 626C-167 628-170 627-173 625C-171 621-171 617-172 613Z')
+  + B('M-163 613C-158 614-153 613-150 612C-147 617-148 623-152 627C-156 629-160 628-163 626C-161 622-161 618-163 613Z')
 
 function foreLimb(a: Angles, medial: boolean, blade = true) {
   const S = turn(a.scap, J.scap), H = `${S} ${turn(a.sho, J.sho)}`, R = `${H} ${turn(a.elb, J.elb)}`, C = `${R} ${turn(a.carp, J.carp)}`
