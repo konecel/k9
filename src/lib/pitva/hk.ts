@@ -124,9 +124,10 @@ const LIST: MuscleSource[] = [
  z:'loketní kost (vnitřní strana)',u:'vřetenní kost',f:'Otáčí předloktí dovnitř (pronace) a drží obě kosti u sebe.',note:'Otáčí tlapu dlaní dolů. Z boku to vidět není.'},
 // ---------- povrch ----------
 {id:'lat',flow:0,lat:'m. latissimus dorsi',l:1,act:{scap:-12,sho:-20},swell:1,bk:.3,
- a:'x-200,92 x-196,142 s-206,200 h-222,258 h-234,294',b:'x32,126 x0,178 x-70,236 x-140,282 h-216,316',oc:'x-60,104',ic:'h-228,312',
- apo:'x-204,82 x-100,86 x0,90 x64,100 x50,120 x20,130 x-50,108 x-150,100',af:['x-160,88 x-124,101','x-90,89 x-56,106','x-22,92 x10,124','x34,98 x40,118'],
- z:'hrudní a bederní povázka a poslední dvě až tři žebra',u:'drsnatina velkého oblého svalu na vnitřní straně pažní kosti',f:'Ohýbá rameno a táhne končetinu dozadu; když noha stojí, táhne trup dopředu.'},
+ a:'x-238,78 x-229,116 s-243,164 h-243,241 h-234,294',b:'x29,110 x-25,182 x-88,253 x-150,295 h-216,316',oc:'x-104,89',ic:'h-228,312',
+ // široká povázka od lopatky přes bedra až k poslednímu bedernímu obratli
+ apo:'x-254,55 x-188,55 x-113,68 x-44,71 x20,65 x93,67 x164,75 x196,87 x207,100 x198,113 x164,114 x98,113 x25,113 x-38,115 x-120,105 x-201,93 x-256,82',af:['x-172,68 x-212,86','x-92,79 x-137,97','x-14,72 x-58,104','x56,71 x15,103','x120,71 x87,102','x176,82 x153,102'],
+ z:'hrudní a bederní povázka (trny T6–T13 a bederních obratlů) a poslední dvě až tři žebra',u:'drsnatina velkého oblého svalu na vnitřní straně pažní kosti',f:'Ohýbá rameno a táhne končetinu dozadu; když noha stojí, táhne trup dopředu.'},
 {id:'psup',flow:0,lat:'mm. pectorales superficiales',l:1,act:{},swell:1,
  a:'x-328,286 h-298,288 h-264,296',b:'x-288,340 h-262,340 h-240,322',oc:'x-295,318',ic:'h-262,312',
  z:'přední konec hrudní kosti',u:'hřeben velkého hrbolku pažní kosti',f:'Přitahují končetinu k tělu a nesou trup mezi předníma nohama.',note:'Přitahují končetinu k tělu. Z boku to vidět není.'},
