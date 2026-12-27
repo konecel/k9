@@ -13,7 +13,7 @@ Sestavení pro produkci: `npm run build`.
 
 ## Pitva
 
-Stránka „Pitva“ ukazuje svaly pánevní končetiny z boku: ťuknutím se zobrazí latinský název, tažením se sval stáhne a klouby se pohnou, svaly lze po vrstvách odebírat, obraz jde přiblížit dvěma prsty nebo tlačítky. Data svalů jsou v `src/lib/pitva/muscles.ts`, kresba v `src/lib/pitva/drawing.ts`. Kresby jsou vlastní a zjednodušené, popisy ještě nejsou ověřené v Millerovi.
+Stránka „Pitva“ ukazuje svaly pánevní končetiny zvenku i zevnitř: ťuknutím se zobrazí latinský název, tažením se sval stáhne a klouby se pohnou, svaly lze po vrstvách odebírat, obraz jde přiblížit dvěma prsty nebo tlačítky. Data svalů jsou v `src/lib/pitva/muscles.ts`, kresba v `src/lib/pitva/drawing.ts`, stav pitvy (výběr, odpreparované svaly, strana) v `src/lib/pitva/state.ts`. Kresby jsou vlastní a zjednodušené. Popisy vycházejí ze studijního přehledu svalů pánevní končetiny psa a v Millerovi ještě nejsou ověřené.
 
 ## Stav
 

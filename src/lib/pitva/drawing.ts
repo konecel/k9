@@ -35,7 +35,7 @@ export function tr(p: Pt, a: Angles): XY {const q=own(p,a);if(p.t===undefined)re
   return[p.x+t*((1-m)*dx+m*(q[0]-p.x)),p.y+t*((1-m)*dy+m*(q[1]-p.y))]}
 
 
-export interface Muscle extends Omit<MuscleSource, 'a' | 'b' | 'oc' | 'ic' | 'to' | 'ten' | 'apo' | 'af' | 'ax' | 'sep'> {
+export interface Muscle extends Omit<MuscleSource, 'a' | 'b' | 'oc' | 'ic' | 'to' | 'ten' | 'apo' | 'af' | 'ax' | 'sep' | 'inner'> {
   a: Pt[]
   b: Pt[]
   oc: Pt[]
@@ -49,18 +49,23 @@ export interface Muscle extends Omit<MuscleSource, 'a' | 'b' | 'oc' | 'ic' | 'to
   /** délka a délka bříška v klidu */
   L0: number
   belly0: number
+  /** tvar pro pohled zevnitř, pokud se liší */
+  inner?: Muscle
 }
 
-export const MUSCLES: Muscle[] = SOURCE.map((s) => ({
+const build = ({ inner, ...s }: MuscleSource): Muscle => ({
   ...s,
   a: L(s.a), b: L(s.b), oc: L(s.oc), ic: L(s.ic), to: L(s.to), apo: L(s.apo), ax: L(s.ax), sep: L(s.sep),
   ten: (s.ten ?? []).map(L), af: (s.af ?? []).map(L),
   L0: 0, belly0: 1,
-}))
+  inner: inner && build({ ...s, ...inner }),
+})
+export const MUSCLES: Muscle[] = SOURCE.map(build)
+const SHAPES = MUSCLES.flatMap((m) => (m.inner ? [m, m.inner] : [m]))
 
 // svaly od pánve: ke každému bodu, jak daleko leží na cestě od začátku k úponu
 const mid = (p: Pt, q: Pt): XY => [(p.x + q.x) / 2, (p.y + q.y) / 2]
-for (const m of MUSCLES) {
+for (const m of SHAPES) {
   if (m.a[0].b !== 'p') continue
   const O = mid(m.a[0], m.b[0]), ma = m.a.at(-1)!, mb = m.b.at(-1)!,
     I: Pt = m.ax.at(-1) ?? m.ten[0]?.at(-1) ?? { b: ma.b, x: (ma.x + mb.x) / 2, y: (ma.y + mb.y) / 2, w: ma.w },
@@ -89,7 +94,7 @@ function spine(m: Muscle, a: Angles) {
   const A=resample(curve(posed(m.a,a)),N),B=resample(curve(posed(m.b,a)),N),C=A.map((p,i)=>mix(p,B[i],.5));
   const ax=posed(m.ax.length?m.ax:m.ten[0]||[],a),to=posed(m.to,a),belly=len(C).at(-1)!;
   return{A,B,C,belly,ax,to,total:belly+(ax.length?path([C[N-1],...ax]):0)+(to.length?path([...to,C[0]]):0)}}
-for(const m of MUSCLES){const s=spine(m,rest);m.L0=s.total;m.belly0=s.belly}
+for(const m of SHAPES){const s=spine(m,rest);m.L0=s.total;m.belly0=s.belly}
 // šlacha jako pásek, který se od bříška zužuje
 function cord(pts: XY[], w0: number, w1: number) {const c=curve(pts),acc=len(c),fade=Math.min(acc.at(-1)!,30)||1;
   const side=(s: number)=>c.map((p,i): XY=>{const q=c[Math.min(i+1,c.length-1)],o=c[Math.max(i-1,0)],x=q[0]-o[0],y=q[1]-o[1],n=Math.hypot(x,y)||1,w=(w1+(w0-w1)*Math.max(0,1-acc[i]/fade))*s/2;return[p[0]-y/n*w,p[1]+x/n*w]});
@@ -140,11 +145,21 @@ function spineBones(){
   h+=[[310,138,329,140],[332,141,351,143],[354,144,372,147],[375,148,392,153],[395,154,411,160],[414,162,428,169],[431,171,443,179],[446,182,456,191],[459,194,466,204]]
     .map(([a,b,c,e],i)=>B(long(a,b,c,e,13-i,8-i*.6,12-i))).join('');
   return h}
+const HIP_BONE='M190 86C215 83 240 97 257 112C271 125 284 143 299 148C309 151 318 145 327 148C337 152 338 160 347 167C359 177 372 184 389 186C403 187 418 191 428 203C436 214 429 226 415 225C401 224 390 232 372 237C350 245 318 248 297 241C281 235 270 222 269 208C262 195 240 172 214 156C196 144 175 141 165 126C159 108 172 89 190 86Z';
+// ucpaný otvor
+const hole=()=>
+   oval(336,220,25,12,'#faf7f2',1,14)+line('M311 214C318 206 340 207 357 220C360 230 345 234 330 232',undefined,1.4);
+// zevnitř: kloubní plocha pro křížovou kost, obloukovitá čára a spona pánevní; kloubní jamka je na druhé straně
+const pelvisInner=()=>
+   B(HIP_BONE)
+  +oval(204,121,27,15,'#c3ab7c',.55,34)+line('M184 110C196 112 214 122 224 134')
+  +line('M222 141C246 162 262 186 276 214',undefined,2,.55)+line('M300 239C326 246 358 241 386 231',undefined,3.5,.5)
+  +line('M322 156C340 176 372 196 420 209')+hole();
 const pelvis=()=>
-   B('M190 86C215 83 240 97 257 112C271 125 284 143 299 148C309 151 318 145 327 148C337 152 338 160 347 167C359 177 372 184 389 186C403 187 418 191 428 203C436 214 429 226 415 225C401 224 390 232 372 237C350 245 318 248 297 241C281 235 270 222 269 208C262 195 240 172 214 156C196 144 175 141 165 126C159 108 172 89 190 86Z')
+   B(HIP_BONE)
   +line('M189 94C204 101 222 118 236 138C248 154 262 164 278 170')+line('M182 108C190 128 205 142 221 151')
   +line('M194 91C178 98 170 110 171 124',undefined,3,.5)+line('M322 156C340 176 372 196 420 209')
-  +oval(336,220,25,12,'#faf7f2',1,14)+line('M311 214C318 206 340 207 357 220C360 230 345 234 330 232',undefined,1.4)
+  +hole()
   +oval(298,178,20,20,'#a9925f',1)+oval(298,178,15,15,'#8c764c',.7);
 const femur=()=>
    B('M-14-6C-16-17-3-20 4-11C6-19 12-24 18-19C25-13 22 2 18 14C16 24 19 30 14 40C9 52 9 80 8 100C7 125 7 145 12 165C16 172 25 176 26 188C27 200 15 209 2 205C-4 202-8 206-14 203C-23 198-23 184-20 170C-17 155-14 140-14 120C-14 90-12 60-12 40C-13 30-18 22-14 13C-11 8-13 3-14-6Z')
@@ -152,12 +167,15 @@ const femur=()=>
   +line('M14-15C18-8 17 4 13 12')+line('M-6 4C2 12 10 12 16 8')+line('M-11 19C-7 28-9 35-11 45')
   +line('M4 172C11 178 12 190 6 197')+line('M-12 174C-6 182-5 194-11 200')+line('M3 50C1 90 1 140 4 160',undefined,1,.45)
   +oval(-7,191,2.8,4)+oval(3,60,1.4,2.6)+ball(23,171,6.5);
-const tibia=()=>
+// lýtková kost leží na vnější straně, při pohledu zevnitř je schovaná za holenní
+const fibula=()=>
+   B('M15 30C23 27 26 38 20 46C16 60 15 90 13 120C12 150 10 175 11 190C15 198 13 211 4 210C-2 207 1 196 4 190C6 170 8 140 9 120C10 90 11 60 12 47C9 41 10 32 15 30Z')
+     +ball(29,17,4);
+const shin=()=>
    B('M-19 14C-9 9 0 17 7 15C11 20 24 21 25 30C25 39 16 43 13 53C9 70 8 95 8 120C8 150 8 170 10 182C14 189 15 197 10 202C4 207-3 199-9 204C-15 202-13 190-10 182C-8 170-8 140-9 115C-10 90-16 71-24 54C-31 44-32 30-29 22C-27 16-23 15-19 14Z')
   +cart('M-16 13C-8 11 0 18 7 16C12 20 19 22 23 26')+cart('M-9 202C-3 199 4 205 9 201')
-  +line('M-27 27C-25 50-14 76-7 100')+line('M-28 40C-20 38-13 30-12 17')+line('M4 45C1 80 0 130 0 176',undefined,1,.45)
-  +B('M15 30C23 27 26 38 20 46C16 60 15 90 13 120C12 150 10 175 11 190C15 198 13 211 4 210C-2 207 1 196 4 190C6 170 8 140 9 120C10 90 11 60 12 47C9 41 10 32 15 30Z')
-  +ball(29,17,4);
+  +line('M-27 27C-25 50-14 76-7 100')+line('M-28 40C-20 38-13 30-12 17')+line('M4 45C1 80 0 130 0 176',undefined,1,.45);
+const tibia=(medial: boolean)=>(medial?fibula()+shin():shin()+fibula());
 const tarsus=()=>
    `<g opacity=".92">${B(long(-8,44,-10,133,12,7,11),'#d5c190')}</g>`
   +B('M-14 4C-15-7-2-9 5-3C10 2 7 12 2 16C0 23-6 27-12 25C-16 19-15 10-14 4Z')
@@ -172,17 +190,18 @@ const toes=()=>
   +B(long(349,665,328,684,11,7,9))+B(long(324,687,310,695,9,6,8))+claw(308,693)+B(long(308,696,299,700,9,7,4));
 const SKIN=L('p72,82 p150,68 p232,83 p300,107 p352,119 p420,150 p466,176 p485,213 p474,217 p448,190 p428,187 p442,217 f437,262~.6 f408,330 t370,383~.35 t379,424 t387,466 m408,499 m398,524 m382,580 m373,640 m382,668 m370,698 m338,712 m300,713 m277,709 m289,692 m311,672 m331,640 m342,570 t336,524 t316,496 t270,450 t234,408 f205,376 f196,350 f180,300 f166,258~.5 f158,226~.2 p146,212 p112,198 p74,207 p68,150');
 
-export function bones(a: Angles, under: string) {
+export function bones(a: Angles, under: string, medial: boolean) {
   const F=`rotate(${a.hip} ${J.hip})`,K=F+` rotate(${a.stifle*.7} ${J.stifle})`,T=F+` rotate(${a.stifle} ${J.stifle})`,Mt=T+` rotate(${a.hock} ${J.hock})`;
   const g=(t: string, x: string)=>`<g transform="${t}">${x}</g>`,skin=SKIN.map(p=>tr(p,a));
   const lig=(pts: string[], w: number)=>line(d(pts.map(p=>tr(P(p),a))),'#9fb4ae',w+1.6,1)+line(d(pts.map(p=>tr(P(p),a))),'#e3ece8',w,1);
   return`<defs><linearGradient id="pitva-bone" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#cbb586"/><stop offset=".28" stop-color="#f8f0da"/><stop offset=".65" stop-color="#eadcb8"/><stop offset="1" stop-color="#bfa777"/></linearGradient></defs>`
    +`<path class="skin" d="${d(curve(skin.concat([skin[0]])))}Z" fill="#8a6a45" fill-opacity=".09" stroke="#8a6a45" stroke-opacity=".45" stroke-width="1.5"/>`
-   +spineBones()+under+pelvis()
-   +g(F+' translate(298 178) rotate(15.2)',femur())
-   +line('M281 185C274 166 290 155 304 157C311 159 316 162 318 167','#86704d',3,.9)
+   +spineBones()+under
+   // zvenku sedí hlavice v jamce na pánvi; zevnitř je pánev před stehenní kostí
+   +(medial?g(F+' translate(298 178) rotate(15.2)',femur())+pelvisInner()
+     :pelvis()+g(F+' translate(298 178) rotate(15.2)',femur())+line('M281 185C274 166 290 155 304 157C311 159 316 162 318 167','#86704d',3,.9))
    +lig(['p303,142','p364,168','p420,203'],3)
    +lig(['k217,361','t229,382~.9','t243,401'],7)
-   +g(T+' translate(248 362) rotate(-36.4)',tibia())
+   +g(T+' translate(248 362) rotate(-36.4)',tibia(medial))
    +g(Mt,`<g transform="translate(366 522) rotate(6.5)">${tarsus()}</g>${toes()}`)
    +g(K,B('M224 336C232 339 229 352 222 363C219 368 213 368 212 361C211 351 216 340 224 336Z')+line('M222 342C217 348 216 355 217 361'))}
