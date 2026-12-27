@@ -9,6 +9,9 @@ import type { GaitJoint } from './types'
  * (5. vyd.); Piermattei, Flo & DeCamp, Handbook of Small Animal Orthopedics and
  * Fracture Repair (5. vyd.); Fossum, Small Animal Surgery (5. vyd.).
  *
+ * Výčet natahovačů a ohýbačů je doplněn podle Miller's Anatomy of the Dog a studijních
+ * skript fyzioterapie zvířat.
+ *
  * Průvodce neuvádí číselné rozsahy úhlů ani ROM – ty zůstávají v šablonách orientační.
  */
 export interface JointAnatomy {
@@ -27,8 +30,8 @@ export const ANATOMY: Record<GaitJoint, JointAnatomy> = {
   shoulder: {
     structure: 'Lopatka a hlavice pažní kosti. Kulový kloub, který pracuje jako pant: ohýbá a natahuje. Nemá silné postranní vazy – stabilitu drží kloubní pouzdro a šlachy okolních svalů. Lopatka nemá s trupem kostní spojení, drží ji svaly.',
     landmarks: 'Hřeben lopatky a velký hrbol pažní kosti.',
-    extensors: 'nadhřebenový sval, biceps',
-    flexors: 'deltový sval, oblé svaly',
+    extensors: 'nadhřebenový sval, biceps, ramenohlavový sval (m. brachiocephalicus), m. coracobrachialis',
+    flexors: 'deltový sval, oblé svaly, nejširší sval zádový, dlouhá hlava tricepsu',
     consider: [
       'Tendinopatie bicepsu – kulhání, které se zátěží zhoršuje, bolest při ohnutí ramene.',
       'Mediální nestabilita ramene po přetížení – kulhání různé intenzity.',
@@ -40,7 +43,7 @@ export const ANATOMY: Record<GaitJoint, JointAnatomy> = {
   elbow: {
     structure: 'Pažní kost, vřetenní kost (nese váhu) a loketní kost (rameno páky tricepsu). Processus anconeus brání hyperextenzi, postranní vazy brání rozevírání do stran.',
     landmarks: 'Olekranon na hrotu lokte a kondyly pažní kosti po obou stranách kloubu.',
-    extensors: 'triceps',
+    extensors: 'triceps, loketní sval (m. anconeus), napínač předloketní povázky',
     flexors: 'biceps, pažní sval',
     consider: [
       'Dysplazie lokte u velkých rostoucích psů (fragmentovaný mediální processus coronoideus, nesrostlý processus anconeus, osteochondritida kondylu pažní kosti).',
@@ -62,8 +65,8 @@ export const ANATOMY: Record<GaitJoint, JointAnatomy> = {
   hip: {
     structure: 'Jamka pánevní kosti (acetabulum) a hlavice stehenní kosti. Kulový kloub; hlavici drží v jamce kulatý vaz a kloubní pouzdro.',
     landmarks: 'Křídlo kosti kyčelní, velký trochanter stehenní kosti a sedací hrbol.',
-    extensors: 'hýžďové svaly, zadní stehenní svaly',
-    flexors: 'bedrokyčelní sval (hlavní ohýbač kyčle)',
+    extensors: 'hýžďové svaly, zadní stehenní svaly, hruškovitý sval (m. piriformis), čtyřhranný sval stehenní',
+    flexors: 'bedrokyčelní sval (hlavní ohýbač kyčle), napínač stehenní povázky, přímý sval stehenní, krejčovský sval',
     consider: [
       'Dysplazie kyčelního kloubu – volný kloub, špatná kongruence, následná artróza.',
       'Natažení bedrokyčelního svalu u agility a pracovních psů – bolest při extenzi kyčle s napřímeným kolenem.',
@@ -75,8 +78,8 @@ export const ANATOMY: Record<GaitJoint, JointAnatomy> = {
   stifle: {
     structure: 'Kondyly stehenní kosti, čéška klouzající v trochlee a plošina holenní kosti. Menisky tlumí; zkřížené a postranní vazy brání posunu a rozevírání kloubu.',
     landmarks: 'Čéška a hrbolek holenní kosti (úpon patelárního vazu).',
-    extensors: 'čtyřhlavý sval stehenní přes patelární vaz',
-    flexors: 'zadní stehenní svaly, lýtkový sval',
+    extensors: 'čtyřhlavý sval stehenní přes patelární vaz, napínač stehenní povázky, krejčovský sval (ve fázi opory)',
+    flexors: 'zadní stehenní svaly, lýtkový sval, štíhlý sval, krejčovský sval (ve fázi přenosu), zákolenní sval',
     consider: [
       'Poškození předního zkříženého vazu (trhá se častěji než zadní); při přetržení bývá poškozen mediální meniskus.',
       'Mediální luxace čéšky, hlavně u malých plemen (stupně I–IV).',
@@ -87,8 +90,8 @@ export const ANATOMY: Record<GaitJoint, JointAnatomy> = {
   hock: {
     structure: 'Holenní a lýtková kost, hlezenní kost (kladka hlavního kloubu) a patní kost; celkem sedm kostí zánártí. Téměř veškerý pohyb probíhá v tibiotarzálním kloubu.',
     landmarks: 'Patní kost (hrot hlezna) a oba kotníky; Achillova šlacha vede za hleznem.',
-    extensors: 'lýtkový sval a povrchový ohýbač prstů přes Achillovu šlachu',
-    flexors: 'přední holenní sval',
+    extensors: 'lýtkový sval a povrchový ohýbač prstů přes Achillovu šlachu, pološlašitý sval, štíhlý sval, hluboký ohýbač prstů, zadní holenní sval',
+    flexors: 'přední holenní sval, dlouhý natahovač prstů, m. fibularis longus a brevis',
     consider: [
       'Poškození nebo tendinopatie Achillovy šlachy – pokles hlezna, v krajním případě došlap hleznem na zem; porovnejte úhel hlezna při došlapu s druhou stranou.',
       'Osteochondritida hlezenní kosti u velkých mladých plemen.',
@@ -99,4 +102,4 @@ export const ANATOMY: Record<GaitJoint, JointAnatomy> = {
 }
 
 export const ANATOMY_SOURCE =
-  'Vizuální veterinární průvodci, sv. 1 – Anatomie psa a kočky; primární literatura: Evans & de Lahunta, Miller’s Anatomy of the Dog (2013); Piermattei, Flo & DeCamp, Handbook of Small Animal Orthopedics and Fracture Repair (2016).'
+  'Vizuální veterinární průvodci, sv. 1 – Anatomie psa a kočky; primární literatura: Evans & de Lahunta, Miller’s Anatomy of the Dog (2013); Piermattei, Flo & DeCamp, Handbook of Small Animal Orthopedics and Fracture Repair (2016). Výčet svalů doplněn podle Miller’s Anatomy a studijních skript fyzioterapie zvířat.'
