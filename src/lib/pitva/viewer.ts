@@ -49,23 +49,11 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
   let tip: [Muscle, XY] | null = null
   const listeners = new AbortController()
 
-  function draw() {
-    const a: Angles = { hip: 0, stifle: 0, hock: 0 }
-    const S = MUSCLES.find((m) => m.id === sel)
-    if (S) for (const k of Object.keys(S.act) as Joint[]) a[k] = S.act[k]! * pose
-    let h = '', under = '', anchor: XY | null = null
-    const vis = MUSCLES.filter((m) => shown(m, medial) && !removed.includes(m.id))
-      .sort((x, y) => depth(y, medial) - depth(x, medial) || Number(x.id === sel) - Number(y.id === sel))
-    for (const m of vis) {
-      const on = m.id === sel
-      const q = shape((medial && m.inner) || m, a, on && (m.swell || !Object.keys(m.act).length) ? pose : 0)
-      const moving = pose > 0.02, stretched = moving && !on && q.ratio > 1.05
-      const c = PAL[on ? 'sel' : stretched ? 'str' : (depth(m, medial) as 1 | 2 | 3)], id = `pitva-${m.id}`
-      if (on) anchor = q.c
-      const g = `<g class="mus" data-id="${m.id}" opacity="${sel && moving && !on && !stretched ? 0.38 : 1}">
-        <linearGradient id="g-${id}" gradientUnits="userSpaceOnUse" x1="${q.g[0]}" y1="${q.g[1]}" x2="${q.g[2]}" y2="${q.g[3]}"><stop offset="0" stop-color="${c[0]}"/><stop offset=".3" stop-color="${c[1]}"/><stop offset=".62" stop-color="${c[2]}"/><stop offset="1" stop-color="${c[3]}"/></linearGradient>
+  /** jedno bříško: povázka, šlachy, obrys a vlákna */
+  function belly(q: ReturnType<typeof shape>, id: string, c: string[], on: boolean) {
+    return `<linearGradient id="g-${id}" gradientUnits="userSpaceOnUse" x1="${q.g[0]}" y1="${q.g[1]}" x2="${q.g[2]}" y2="${q.g[3]}"><stop offset="0" stop-color="${c[0]}"/><stop offset=".3" stop-color="${c[1]}"/><stop offset=".62" stop-color="${c[2]}"/><stop offset="1" stop-color="${c[3]}"/></linearGradient>
         <clipPath id="c-${id}"><path d="${q.outline}"/></clipPath>
-        ${q.apo ? `<path d="${q.apo}" fill="#dfe9e6" fill-opacity=".3" stroke="#9fb4ae" stroke-width=".8" stroke-opacity=".35" pointer-events="none"/><path d="${q.af}" fill="none" stroke="#f4f8f6" stroke-opacity=".5" stroke-width=".9" stroke-linecap="round" pointer-events="none"/>` : ''}
+        ${q.apo ? `<path d="${q.apo}" fill="#faf5e9" fill-opacity=".95" stroke="#c3b393" stroke-width=".9" stroke-opacity=".3" pointer-events="none"/><path d="${q.af}" fill="none" stroke="#c9b99a" stroke-opacity=".75" stroke-width=".9" stroke-linecap="round" pointer-events="none"/>` : ''}
         ${q.cords.map((t) => `<path d="${t}" fill="#e6eeeb" stroke="#8fa69f" stroke-width=".9" stroke-linejoin="round"/>`).join('')}
         <path d="${q.outline}" transform="translate(2 3)" fill="#2a1009" opacity=".15" pointer-events="none"/>
         <path class="belly" d="${q.outline}" fill="url(#g-${id})" stroke="${on ? '#23201c' : '#571813'}" stroke-width="${on ? 1.8 : 0.9}" stroke-linejoin="round"${on ? ' vector-effect="non-scaling-stroke"' : ''}/>
@@ -76,8 +64,28 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
           ${q.sep ? `<path d="${q.sep}" stroke="#3d0c0c" stroke-width="1.5" stroke-opacity=".6"/>` : ''}
           ${q.spear ? `<path d="${q.spear}" fill="#eef3f1" fill-opacity=".62"/>` : ''}
         </g>
-        <path d="${q.line}" fill="none" stroke="transparent" stroke-width="14"/>
-      </g>`
+        <path d="${q.line}" fill="none" stroke="transparent" stroke-width="14"/>`
+  }
+
+  function draw() {
+    const a: Angles = { hip: 0, stifle: 0, hock: 0 }
+    const S = MUSCLES.find((m) => m.id === sel)
+    if (S) for (const k of Object.keys(S.act) as Joint[]) a[k] = S.act[k]! * pose
+    let h = '', under = '', anchor: XY | null = null
+    const vis = MUSCLES.filter((m) => shown(m, medial) && !removed.includes(m.id))
+      .sort((x, y) => depth(y, medial) - depth(x, medial) || Number(x.id === sel) - Number(y.id === sel))
+    for (const m of vis) {
+      const on = m.id === sel
+      const moving = pose > 0.02
+      const main = (medial && m.inner) || m
+      const bellies = main.also ? [main, main.also] : [main]
+      const drawn = bellies.map((g) => shape(g, a, on && (g.swell || !Object.keys(g.act).length) ? pose : 0))
+      const stretched = moving && !on && drawn[0].ratio > 1.05
+      const c = PAL[on ? 'sel' : stretched ? 'str' : (depth(m, medial) as 1 | 2 | 3)]
+      if (on) anchor = drawn[0].c
+      const g = `<g class="mus" data-id="${m.id}" opacity="${sel && moving && !on && !stretched ? 0.38 : 1}">${drawn
+        .map((q, i) => belly(q, i ? `pitva-${m.id}-${i}` : `pitva-${m.id}`, c, on))
+        .join('')}</g>`
       if (m.under && !on && !medial) under += g
       else h += g
     }
@@ -138,7 +146,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
   function label(m: Muscle, [ax, ay]: XY) {
     const { x: vx, y: vy, w: vw, h: vh } = view
     const k = 1 / view.s, fs = 14 * k
-    svg.insertAdjacentHTML('beforeend', `<g class="lab"><line stroke="#8b8377" stroke-width="${k}" opacity=".6"/><circle cx="${ax}" cy="${ay}" r="${2.5 * k}" fill="#3a352f" opacity=".6"/><rect rx="${15 * k}" fill="#fff" fill-opacity=".72" stroke="#cfc6b6" stroke-width="${k}"/><text font-size="${fs}" font-style="italic" fill="#3a352f">${m.lat}</text><text font-size="${fs * 1.25}" fill="#8b8377">×</text></g>`)
+    svg.insertAdjacentHTML('beforeend', `<g class="lab"><line stroke="#8b8377" stroke-width="${k}" opacity=".6" pointer-events="none"/><circle cx="${ax}" cy="${ay}" r="${2.5 * k}" fill="#3a352f" opacity=".6" pointer-events="none"/><rect rx="${15 * k}" fill="#fff" fill-opacity=".72" stroke="#cfc6b6" stroke-width="${k}"/><text font-size="${fs}" font-style="italic" fill="#3a352f">${m.lat}</text><text font-size="${fs * 1.25}" fill="#8b8377">×</text></g>`)
     const [ln, , box, text, cross] = Array.from(svg.lastElementChild!.children) as [SVGLineElement, SVGCircleElement, SVGRectElement, SVGTextElement, SVGTextElement]
     const W = text.getComputedTextLength() + 40 * k, H = 30 * k
     // zrcadlení mění jen x, výška svalu pro umístění popisku zůstává

@@ -35,7 +35,7 @@ export function tr(p: Pt, a: Angles): XY {const q=own(p,a);if(p.t===undefined)re
   return[p.x+t*((1-m)*dx+m*(q[0]-p.x)),p.y+t*((1-m)*dy+m*(q[1]-p.y))]}
 
 
-export interface Muscle extends Omit<MuscleSource, 'a' | 'b' | 'oc' | 'ic' | 'to' | 'ten' | 'apo' | 'af' | 'ax' | 'sep' | 'inner'> {
+export interface Muscle extends Omit<MuscleSource, 'a' | 'b' | 'oc' | 'ic' | 'to' | 'ten' | 'apo' | 'af' | 'ax' | 'sep' | 'inner' | 'also'> {
   a: Pt[]
   b: Pt[]
   oc: Pt[]
@@ -51,17 +51,20 @@ export interface Muscle extends Omit<MuscleSource, 'a' | 'b' | 'oc' | 'ic' | 'to
   belly0: number
   /** tvar pro pohled zevnitř, pokud se liší */
   inner?: Muscle
+  /** druhé bříško */
+  also?: Muscle
 }
 
-const build = ({ inner, ...s }: MuscleSource): Muscle => ({
+const build = ({ inner, also, ...s }: MuscleSource): Muscle => ({
   ...s,
   a: L(s.a), b: L(s.b), oc: L(s.oc), ic: L(s.ic), to: L(s.to), apo: L(s.apo), ax: L(s.ax), sep: L(s.sep),
   ten: (s.ten ?? []).map(L), af: (s.af ?? []).map(L),
   L0: 0, belly0: 1,
   inner: inner && build({ ...s, ...inner }),
+  also: also && build({ ...s, ...also }),
 })
 export const MUSCLES: Muscle[] = SOURCE.map(build)
-const SHAPES = MUSCLES.flatMap((m) => (m.inner ? [m, m.inner] : [m]))
+const SHAPES = MUSCLES.flatMap((m) => [m, m.inner, m.also].filter((x): x is Muscle => !!x))
 
 // svaly od pánve: ke každému bodu, jak daleko leží na cestě od začátku k úponu
 const mid = (p: Pt, q: Pt): XY => [(p.x + q.x) / 2, (p.y + q.y) / 2]
@@ -70,7 +73,8 @@ for (const m of SHAPES) {
   const O = mid(m.a[0], m.b[0]), ma = m.a.at(-1)!, mb = m.b.at(-1)!,
     I: Pt = m.ax.at(-1) ?? m.ten[0]?.at(-1) ?? { b: ma.b, x: (ma.x + mb.x) / 2, y: (ma.y + mb.y) / 2, w: ma.w },
     x = I.x - O[0], y = I.y - O[1]
-  for (const p of [m.a, m.b, m.oc, m.ic, m.apo, m.ax, m.to, m.sep, ...m.ten, ...m.af].flat()) {
+  // povázka (apo, af) se nenatahuje od pánve, drží se kostí pod ní, jinak se při pohybu rozjede
+  for (const p of [m.a, m.b, m.oc, m.ic, m.ax, m.to, m.sep, ...m.ten].flat()) {
     p.t = Math.min(1, Math.max(0, (((p.x - O[0]) * x + (p.y - O[1]) * y) / (x * x + y * y)) * 1.1))
     p.I = I
     p.lin = m.lin
