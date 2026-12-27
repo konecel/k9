@@ -46,11 +46,11 @@ const LIST: MuscleSource[] = [
  a:'x-296,68 x-346,70 n-386,62 n-424,38 n-450,14 d-480,-4',b:'x-318,132 x-350,134 n-392,118 n-428,90 n-458,52 d-488,18',
  z:'povázka krku a trny prvních hrudních obratlů',u:'týlní hřeben lebky',f:'Zvedá hlavu a krk; při stahu jen na jedné straně je ukloní.'},
 {id:'sthyo',lat:'m. sternohyoideus',l:2,act:{neck:-7},swell:1,
- a:'x-328,290 n-376,248 n-428,186 n-476,134 d-514,112',b:'x-340,295 n-386,253 n-439,192 n-485,144 d-528,120',
+ a:'=x-254,296 =n-303,238 =n-361,171 =n-416,122 =d-470,103',b:'=x-266,308 =n-314,248 =n-370,182 =n-424,132 =d-477,113',
  z:'přední konec hrudní kosti',u:'jazylka',f:'Táhne jazylku a jazyk dozadu při polykání; pomáhá ohnout krk.'},
 // ---------- povrch ----------
 {id:'stceph',lat:'m. sternocephalicus',l:1,act:{neck:-14,poll:-9},swell:1,
- a:'x-320,272 n-362,236 n-412,178 n-456,118 d-490,58',b:'x-336,296 n-380,262 n-430,200 n-478,134 d-504,72',
+ a:'=x-246,286 =n-280,228 =n-326,168 =n-378,100 =d-440,34',b:'=x-268,306 =n-312,258 =n-367,196 =n-424,126 =d-466,56',
  z:'přední konec hrudní kosti (manubrium)',u:'bradavkový výběžek a týlní kost',f:'Sklání hlavu a krk; při stahu jen na jedné straně je otáčí do strany.'},
 {id:'temp',lat:'m. temporalis',l:1,act:{jaw:7},swell:1,
  a:'d-566,-6 d-556,14 j-540,28',b:'d-482,-4 d-486,26 j-512,44',oc:'d-524,-20',ic:'j-528,40',

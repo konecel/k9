@@ -97,7 +97,7 @@ const LIST: MuscleSource[] = [
  a:'x-66,100 x-78,138 x-94,178',b:'x10,98 x-2,142 x-18,192',oc:'x-28,92',ic:'x-82,198 x-70,186 x-54,200 x-40,190 x-28,200',
  z:'hrudní a bederní povázka',u:'11.–13. žebro',f:'Táhne poslední žebra dozadu: pomáhá při výdechu.'},
 {id:'oext',lat:'m. obliquus externus abdominis',l:1,act:{back:8,air:-3},swell:1,bk:.1,hatch:36,
- a:'x-236,258 x-206,316 x-158,372',b:'x-6,128 x80,142 p169,178 p202,222',oc:'x-66,158 x-150,196',ic:'x-92,370 x-24,300 x56,244 p155,212',
+ a:'x-236,258 x-206,316 x-158,372',b:'x-6,128 x80,142 p169,178 p202,222',oc:'=x16,157 =x-1,155 =x-8,170 =x-26,168 =x-33,183 =x-50,181 =x-58,196 =x-75,195 =x-82,210 =x-100,208 =x-107,223 =x-124,221 =x-132,237 =x-149,235 =x-156,250',ic:'x-92,370 x-24,300 x56,244 p155,212',
  apo:'x-156,372 x-128,398 x-96,404 x-56,372 x-14,328 x24,292 x74,252 p154,226 p203,222 p162,200 x60,236 x-28,298 x-96,366',
  af:['x-130,386 x-92,372','x-80,390 x-40,336','x-20,324 x30,272','x50,262 p154,214'],
  z:'4./5. až 13. žebro a hrudní a bederní povázka',u:'linea alba a stydká kost',f:'Břišní lis: stahuje břicho, ohýbá hřbet, ukloní trup a pomáhá při výdechu.'},
