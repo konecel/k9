@@ -1,6 +1,6 @@
 // Klouby a pohyb: kam se posune který bod kresby, když se ohne kloub nebo páteř.
 // Pes stojí bokem, hlavou vlevo. Kladný úhel = po směru hodin.
-import { fit } from './pose'
+import { LIMB, fit, mul } from './pose'
 
 export type XY = [number, number]
 
@@ -21,7 +21,8 @@ export const REST: Angles = { hip: 0, stifle: 0, hock: 0, scap: 0, sho: 0, elb: 
 /** klouby v klidu */
 export const J = {
   hip: fit('f', 298, 178), stifle: fit('t', 248, 362), hock: fit('m', 366, 522),
-  scap: fit('s', -195, 135), sho: fit('h', -270, 255), elb: fit('r', -150, 398), carp: fit('c', -160, 595),
+  // střed otáčení lopatky nezávisí na tvaru kosti, proto bez přemapování jejích bodů
+  scap: mul(LIMB.s, [-195, 135]), sho: fit('h', -270, 255), elb: fit('r', -150, 398), carp: fit('c', -160, 595),
   neck: fit('n', -350, 168), poll: fit('d', -478, 36), jaw: fit('j', -505, 50),
   back: fit('x', -40, 128), tail: fit('q', 310, 138),
 } satisfies Record<string, XY>

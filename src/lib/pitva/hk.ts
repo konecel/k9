@@ -5,7 +5,7 @@ import type { MuscleSource } from './muscles'
 const LIST: MuscleSource[] = [
 // ---------- závěs končetiny na trupu (leží pod kostmi končetiny) ----------
 {id:'serv',flow:0,lat:'m. serratus ventralis',l:3,under:true,act:{scap:-7},swell:1,bk:.35,
- a:'n-438,112 s-360,110 s-300,106 s-252,108',b:'x-346,196 s-300,170 s-262,136 s-222,112',oc:'n-364,184 n-380,172 n-391,162 n-404,148 n-416,139 n-427,124',
+ a:'n-453,101 s-360,110 s-300,106 s-252,108',b:'x-346,196 s-300,170 s-262,136 s-222,112',oc:'n-366,184 n-386,179 n-399,173 n-411,161 n-420,150 n-430,137 n-438,125 n-447,112',
  also:[{flow:0,a:'x-338,222 s-290,178 s-230,124 s-200,108',b:'x-150,268 s-150,192 s-150,142 s-156,120',oc:'x-168,284 x-184,270 x-204,284 x-220,268 x-240,278 x-256,260 x-275,268 x-290,248 x-312,246 x-324,228'}],
  z:'příčné výběžky krčních obratlů a prvních sedm až osm žeber',u:'pilovitá plocha (facies serrata) na vnitřní straně lopatky',f:'Hlavní závěs trupu mezi předníma nohama. Tlumí náraz při doskoku a pohybuje lopatkou.'},
 {id:'rhomb',flow:0,lat:'m. rhomboideus',l:2,under:true,act:{scap:-9},swell:1,bk:.5,

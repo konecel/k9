@@ -11,7 +11,7 @@ const smooth = (v: number) => {
   const n = Math.min(1, Math.max(0, v))
   return n * n * (3 - 2 * n)
 }
-const mul = ([a, b, c, d, e, f]: Matrix, [x, y]: XY): XY => [a * x + c * y + e, b * x + d * y + f]
+export const mul = ([a, b, c, d, e, f]: Matrix, [x, y]: XY): XY => [a * x + c * y + e, b * x + d * y + f]
 const chain = (m: Matrix, n: Matrix): Matrix => [
   m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
   m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5],
@@ -164,13 +164,40 @@ const neck = spline(
 
 const tail = spline([[310, 138, 330, 126], [376, 148, 388, 151], [440, 185, 444, 195], [466, 262, 468, 266], [482, 420, 481, 420], [514, 508, 515, 513], [200, 138, 216, 141], [330, 260, 335, 260]])
 
+/** lopatka má užší krček, klenutější horní okraj a rovnější přední okraj než původní kresba:
+ *  body svalů a úponů zapsané na staré kosti se posunou s ní (řádky [starý x, y, nový x, y]) */
+const RESHAPE = spline([
+  // obvod lopatky od jamky po předním, horním a zadním okraji
+  [-262, 254, -262, 253], [-280, 238, -282, 235], [-284, 210, -273, 217], [-294, 170, -270, 182], [-290, 134, -260, 140],
+  [-262, 96, -236, 113], [-216, 92, -208, 104], [-168, 104, -169, 119], [-131, 134, -146, 159], [-160, 162, -171, 183],
+  [-200, 200, -210, 209], [-238, 238, -238, 236],
+  // hřeben, nadpažek a střed otáčení zůstávají
+  [-256, 232, -259, 236], [-228, 172, -232, 182], [-190, 98, -200, 117], [-195, 135, -204, 152],
+])
+/** obrys původní lopatky, zjednodušený na mnohoúhelník */
+const OLD_BLADE = [[-272, 246], [-284, 208], [-294, 170], [-288, 134], [-262, 96], [-215, 92], [-166, 104], [-131, 134], [-182, 182], [-240, 240], [-262, 264]]
+/** posun platí na kosti a do vzdálenosti 24 od ní postupně slábne, body dál (krk, hřbet) zůstávají */
+function onBlade(x: number, y: number): [number, number] {
+  let inside = false, near = Infinity
+  OLD_BLADE.forEach(([ax, ay], i) => {
+    const [bx, by] = OLD_BLADE[(i + 1) % OLD_BLADE.length]
+    if (ay > y !== by > y && x < ax + (y - ay) / (by - ay) * (bx - ax)) inside = !inside
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)))
+    near = Math.min(near, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)))
+  })
+  const k = inside ? 1 : Math.max(0, 1 - near / 24), w = k * k * (3 - 2 * k)
+  if (!w) return [x, y]
+  const [nx, ny] = RESHAPE(x, y)
+  return [x + (nx - x) * w, y + (ny - y) * w]
+}
+
 const byMatrix = (m: Matrix) => (x: number, y: number) => mul(m, [x, y])
 const FIT = {
   x: trunk, y: trunk, p: pelvis, q: tail,
   n: (x: number, y: number) => neck(...lift(x, y)),
   d: (x: number, y: number) => mul(HEAD, [x, dome(x, y)]),
   j: byMatrix(JAW),
-  s: byMatrix(LIMB.s), h: byMatrix(LIMB.h), r: byMatrix(LIMB.r), c: byMatrix(LIMB.c),
+  s: (x: number, y: number) => mul(LIMB.s, onBlade(x, y)), h: byMatrix(LIMB.h), r: byMatrix(LIMB.r), c: byMatrix(LIMB.c),
   f: byMatrix(LIMB.f), k: byMatrix(LIMB.f), t: byMatrix(LIMB.t), m: byMatrix(LIMB.m),
 }
 
