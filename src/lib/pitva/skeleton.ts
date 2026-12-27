@@ -137,18 +137,36 @@ const vert = (x: number, y: number, r: number) => {
 
 /** krční obratle od 7. k 1.: střed a natočení */
 const CERVICAL: [number, number, number][] = [[-360,171,-4],[-382,163,30],[-402,147,45],[-420,125,54],[-436,101,58],[-452,73,61],[-468,45,54]]
+/** tvar krčního obratle v místních souřadnicích: +x míří dozadu k hrudníku, -y ke hřbetu; i = 0 je 7. obratel, 6 nosič */
+function cervicalShape(i: number) {
+  if (i === 6) {
+    // nosič (atlas): bez trnu, oblouk a široké křídlo dozadu dolů
+    return B('M-14-8C-12-16 2-19 10-14C14-10 13-5 12-1C16 4 20 11 19 17C12 19 3 16-5 14C-10 12-12 7-11 4C-15 2-16-3-14-8Z')
+      + line('M-9-3C0-5 9 1 15 12', undefined, 1.4, .85) + line('M-5 10C3 12 11 15 17 14', undefined, 1, .5)
+      + oval(-7, -10, 2.4, 2) + oval(9, 10, 2, 2) + line('M-12-5C-15-1-14 3-11 4')
+  }
+  if (i === 5) {
+    // čepovec (axis): jedna kost, dlouhé tělo a hřebenovitý trn, který přesahuje nad nosič; vzadu krátký příčný výběžek
+    return B('M-25-13C-20-21-6-23 8-21C16-19 21-16 20-12C17-10 15-9 14-6C16 0 16 5 14 8L19 12C13 12 7 9 3 8C-4 7-10 7-15 9C-19 5-20-2-17-7C-20-9-23-10-25-13Z')
+      + line('M-15-6C-6-8 5-8 13-6', undefined, 1.2, .8) + line('M-20-13C-10-18 4-18 15-16', undefined, 1.1, .65)
+      + line('M-4 5C3 4 10 6 15 10', undefined, 1.2, .8) + oval(14, -12, 3.4, 2.4, '#bdb5a2', .9, 30) + oval(-14, 1, 3, 4.6, '#e9e3d3', 1)
+  }
+  // 3.–7. obratel: trn (dozadu vyšší) a jeden obrys s kloubními výběžky, tělem a příčným výběžkem
+  const h = [24, 14, 10, 6, 3][i]
+  const spine = B(`M-4-10C-5 ${-10 - h * .5}-6 ${-10 - h}-3 ${-11 - h}C0 ${-12 - h} 3 ${-10 - h} 3 ${-8 - h * .6}L5-10Z`)
+  // spodní okraj: 7. má jen krátký výběžek, 6. velkou ploténku, 3.–5. ploténku se dvěma hrboly
+  const low = i === 0 ? 'C9 9 6 9 3 10C2 13-1 14-3 12C-4 9-7 9-11 8'
+    : i === 1 ? 'C11 11 11 15 10 17C3 19-5 19-11 17C-12 14-12 11-11 8'
+    : 'C12 10 15 12 14 15C10 13 6 11 2 11C-2 11-7 11-11 14C-13 12-12 10-11 8'
+  const body = B(`M-13-11C-10-15-6-14-3-11L4-11C7-14 11-15 14-12C13-9 11-8 11-7C13-1 13 5 11 8${low}C-14 4-14-2-12-5C-13-7-14-9-13-11Z`)
+  const ridge = line('M-11-5C-4-4 4-4 10-6', undefined, 1, .6)
+    + (i === 0 ? oval(8, 3, 2.6, 3.4, '#8f8774', .65) : line(i === 1 ? 'M-11 8C-3 5 4 6 11 9' : 'M-11 9C-4 4 4 5 12 12', undefined, 1.2, .8) + oval(-1, 1, 2.6, 1.9))
+  return spine + body + ridge
+}
 function cervical([x, y, r]: (typeof CERVICAL)[number], i: number) {
-  // kloubní výběžky nahoře, protáhlé tělo, příčný výběžek dole
-  const body = B('M-12-6C-15-13-8-16-4-10L-2-4Z') + B('M3-5C5-12 12-16 15-11C16-8 14-5 10-4Z')
-    + B('M-12-6C-7-3 6-4 11-8C14-3 15 2 12 7C6 4-5 4-11 8C-14 3-15-2-12-6Z')
-  const wing = B('M-9 3C-12 9-8 14-2 12C4 11 9 12 14 16C14 10 11 5 7 3Z') + line('M-7 8C-1 8 5 8 10 11')
-  const shape =
-    i === 6 ? B('M-10-15C2-21 14-16 14-4L10 5C19 14 14 25 2 23C-10 21-17 9-14-3Z') + oval(1, 1, 4, 5) + line('M-4 12C0 17 6 18 10 15')
-    : i === 5 ? B('M-21-7C-18-26 7-28 19-14L10-3C0-9-9-8-16-3Z') + body + wing
-    : B('M-5-5C-6-13 2-15 5-6Z') + body + wing
   const [cx, cy, dr] = place('n', x, y)
   // čepovec je nejdelší krční obratel
-  return `<g transform="translate(${cx} ${cy}) rotate(${r + dr}) scale(${i === 5 ? 1.5 : 1.32})">${shape}</g>`
+  return `<g transform="translate(${cx} ${cy}) rotate(${r + dr}) scale(${i === 5 ? 1.5 : 1.32})">${cervicalShape(i)}</g>`
 }
 
 const SACRUM = 'M212 118L228 101C234 97 241 101 240 108C246 99 257 100 258 112C265 106 275 109 276 120C284 116 295 120 296 128L309 136C307 146 297 149 288 146L218 139Z'
@@ -185,7 +203,8 @@ function trunkSpine(a: Angles) {
 function neckBones(a: Angles) {
   const lig = d(curve(L('n-442,52 n-424,72 n-400,96 x-344,80').map((p) => tr(p, a))))
   return thick(lig, LIG_EDGE, LIG, 6)
-    + CERVICAL.map((c, i) => g(turn(a.neck * neckShare(...fit('n', c[0], c[1])), J.neck), cervical(c, i))).join('')
+    // nosič se kreslí před čepovcem, jehož trn leží přes něj
+    + [0, 1, 2, 3, 4, 6, 5].map((i) => g(turn(a.neck * neckShare(...fit('n', CERVICAL[i][0], CERVICAL[i][1])), J.neck), cervical(CERVICAL[i], i))).join('')
     + larynx(a)
 }
 
