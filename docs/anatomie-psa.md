@@ -34,8 +34,19 @@ a neprošel odbornou revizí. Sval v závorce = vedlejší funkce.
 | m. triceps, ostatní hlavy | pažní kost | olekranon | natažení lokte |
 | m. biceps brachii | tuberculum supraglenoidale | tuberositas radii et ulnae | ohnutí lokte (natažení ramene) |
 | m. brachialis | proximálně laterálně na pažní kosti | tuberositas radii et ulnae | ohnutí lokte |
+| m. anconeus * | distální část pažní kosti | loketní kost u olekranonu | natažení lokte |
+
+\* Doplněno z obecných znalostí, ve zdroji výše v tabulce není.
 
 Pozn.: u infraspinatu a subscapularis se funkce v literatuře popisuje různě (hlavně stabilizátory ramene).
+
+### Povrchové svaly krku a ramene z boku (orientace)
+
+- **m. deltoideus** má lopatkovou a akromiální část; obě se sbíhají na tuberositas deltoidea.
+- Před ramenem běží **m. brachiocephalicus**: clavicular intersection ho dělí na cleidocephalicus (k hlavě a krku) a cleidobrachialis (na pažní kost).
+- **m. omotransversarius** vystupuje zpod cleidocephalicu k lopatce; **m. sternocephalicus** (hrudní kost → hlava) leží ventrálně od něj.
+- Za deltovým svalem leží **m. triceps** (dlouhá a laterální hlava), pod laterální hlavou je vidět **m. brachialis** a u lokte **m. anconeus**.
+- Trup kryje kožní sval **m. cutaneus trunci** a ventrálně **m. pectoralis profundus**.
 
 ## Předloktí
 
