@@ -4,8 +4,13 @@ import { SOURCE, type Belly, type MuscleSource, type Region } from './muscles'
 
 export type { Angles, Pt, XY }
 
-export interface Muscle extends Omit<MuscleSource, 'a' | 'b' | 'oc' | 'ic' | 'to' | 'ten' | 'apo' | 'af' | 'ax' | 'sep' | 'inner' | 'also' | 'reg'> {
+/** jedno místo začátku nebo úponu na kostře */
+export interface Spot { pts: Pt[]; area: boolean; medial: boolean }
+const spot = (s: string): Spot => ({ pts: L(s.replace(/^\*/, '').replace(/ ?Z$/, '')), area: s.endsWith('Z'), medial: s.startsWith('*') })
+
+export interface Muscle extends Omit<MuscleSource, 'a' | 'b' | 'oc' | 'ic' | 'to' | 'ten' | 'apo' | 'af' | 'ax' | 'sep' | 'inner' | 'also' | 'reg' | 'att'> {
   reg: Region[]
+  att?: { o: Spot[]; i: Spot[] }
   a: Pt[]
   b: Pt[]
   oc: Pt[]
@@ -27,13 +32,14 @@ export interface Muscle extends Omit<MuscleSource, 'a' | 'b' | 'oc' | 'ic' | 'to
   deps: Joint[]
 }
 
-const build = ({ inner, also, reg, ...s }: MuscleSource): Muscle => {
+const build = ({ inner, also, reg, att, ...s }: MuscleSource): Muscle => {
   // další tvary téhož svalu přebírají všechno kromě geometrie
   const shared = { ...s, oc: undefined, ic: undefined, to: undefined, ten: undefined, apo: undefined, af: undefined, ax: undefined, sep: undefined }
   const part = (belly: Belly) => build({ ...shared, reg, ...belly })
   return {
     ...s,
     reg: reg ?? ['pk'],
+    att: att && { o: att.o.map(spot), i: att.i.map(spot) },
     a: L(s.a), b: L(s.b), oc: L(s.oc), ic: L(s.ic), to: L(s.to), apo: L(s.apo), ax: L(s.ax), sep: L(s.sep),
     ten: (s.ten ?? []).map(L), af: (s.af ?? []).map(L),
     L0: 0, belly0: 1, deps: [],
@@ -78,7 +84,7 @@ function spine(m: Muscle, a: Angles) {
   return{A,B,C,belly,ax,to,total:belly+(ax.length?path([C[N-1],...ax]):0)+(to.length?path([...to,C[0]]):0)}}
 for(const m of SHAPES){const s=spine(m,REST);m.L0=s.total;m.belly0=s.belly}
 // šlacha jako pásek, který se od bříška zužuje
-function cord(pts: XY[], w0: number, w1: number) {const c=curve(pts),acc=len(c),fade=Math.min(acc.at(-1)!,30)||1;
+function cord(pts: XY[], w0: number, w1: number, max = 30) {const c=curve(pts),acc=len(c),fade=Math.min(acc.at(-1)!,max)||1;
   const side=(s: number)=>c.map((p,i): XY=>{const q=c[Math.min(i+1,c.length-1)],o=c[Math.max(i-1,0)],x=q[0]-o[0],y=q[1]-o[1],n=Math.hypot(x,y)||1,w=(w1+(w0-w1)*Math.max(0,1-acc[i]/fade))*s/2;return[p[0]-y/n*w,p[1]+x/n*w]});
   return d(side(1))+d(side(-1).reverse()).replace('M','L')+'Z'}
 // zaoblený konec mezi dvěma okraji
@@ -111,8 +117,16 @@ export function shape(m: Muscle, a: Angles, boost: number) {
   const cords=T.map((t,i)=>i?cord(t,w1,w1):cord([C[N-1],...t],Math.max(w1,Math.min(w0,wide(N-2)+2)),w1));
   if(to.length)cords.push(cord([C[0],...to.slice().reverse()],5,3));
   return{c:C[h],ratio,outline,line:d(C),light:light.join(''),dark:dark.join(''),cords,
-    spear:m.sp?cord([C[N-1],C[N-7],C[N-13]],Math.min(w0*.5,wide(N-6)*.6),0):'',
+    // sp: jak daleko a jak široce vybíhá šlacha do bříška (1 = třetina)
+    spear:m.sp?cord([1,6*m.sp+1,12*m.sp+1].map((i)=>C[N-Math.min(N,Math.round(i))]),Math.min(w0*.5*m.sp,wide(N-6)*.6),0,m.sp>1?200:30):'',
     apo:m.apo.length?d(curve(posed(m.apo,a).concat([tr(m.apo[0],a)])))+'Z':'',
     sep:m.sep.length?d(curve(posed(m.sep,a))):'',
     af:m.af.map(t=>d(curve(posed(t,a)))).join(''),
     g:[...X[h],...Y[h]].map(v=>v.toFixed(1))}}
+
+/** obrys míst začátku a úponu při daných úhlech: drží se svých kostí */
+export function spotPath(s: Spot, a: Angles) {
+  const pts = s.pts.map((p) => tr(p, a))
+  if (pts.length === 1) return d(pts) + 'l.01 0'
+  return s.area ? d(curve(pts.concat([pts[0]]))) + 'Z' : d(curve(pts))
+}

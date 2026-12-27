@@ -1,5 +1,5 @@
 // Ovládání kresby: vykreslení do <svg>, popisek, ťuknutí a tažení prstem, animace stahu.
-import { MUSCLES, shape, type Muscle } from './drawing'
+import { MUSCLES, shape, spotPath, type Muscle } from './drawing'
 import { REST, type Angles, type Joint, type XY } from './rig'
 import { skeleton, type Layer } from './skeleton'
 import { depth, inView, shown, type Selection, type View } from './state'
@@ -46,6 +46,9 @@ type Gesture =
   | { kind: 'pan'; x: number; y: number; from: XY; moved: boolean }
   | { kind: 'pinch'; d: number; z: number; p: XY }
 
+/** barva začátku a úponu */
+export const SPOT = { o: '#e03131', i: '#5f3dc4' }
+
 /** barvy: [okraj, světlý pruh, střed, stín] */
 const PAL = {
   1: ['#8d2a22', '#cd6254', '#ad443a', '#75201b'],
@@ -60,6 +63,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
   let removed: string[] = []
   let medial = false
   let region: View = 'all'
+  let att = false
   let pose = 0
   let anim = 0
   let timer = 0
@@ -92,7 +96,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
         <path d="${q.line}" fill="none" stroke="transparent" stroke-width="14"/>`
   }
 
-  interface Item { key: string; html: string; z: number; id?: string; faded?: boolean; fit?: boolean }
+  interface Item { key: string; html: string; z: number; id?: string; faded?: boolean; fit?: boolean; dim?: number }
   const art = document.createElementNS('http://www.w3.org/2000/svg', 'g')
   svg.replaceChildren(art)
   const nodes = new Map<string, { el: SVGGElement; html: string }>()
@@ -112,7 +116,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
         nodes.set(it.key, n)
       }
       if (n.html !== it.html) n.el.innerHTML = n.html = it.html
-      if (it.id) n.el.setAttribute('opacity', it.faded ? '0.38' : '1')
+      if (it.id) n.el.setAttribute('opacity', it.dim ? String(it.dim) : it.faded ? '0.38' : '1')
       if (n.el === next) next = next.nextSibling
       else art.insertBefore(n.el, next)
     }
@@ -123,13 +127,27 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
     }
   }
 
+  /** začátek a úpon na kostře; na odvrácené straně kosti čárkovaně */
+  function spots(m: Muscle, a: Angles) {
+    return (['o', 'i'] as const).map((end) => m.att![end].map((s) => {
+      const d = spotPath(s, a), c = SPOT[end], hidden = s.medial !== medial
+      const w = s.pts.length === 1 ? 13 : s.area ? 2 : 6
+      const line = (color: string, width: number, dash = '') => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"${dash}/>`
+      return (s.area ? `<path d="${d}" fill="${c}" fill-opacity="${hidden ? 0.22 : 0.5}"/>` : '')
+        + line('#fff', w + 3) + line(c, w, hidden && w < 13 ? ' stroke-dasharray="5 6"' : '')
+        + (hidden && w === 13 ? line('#fff', 5) : '')
+    }).join('')).join('')
+  }
+
   function draw() {
     const a: Angles = { ...REST }
     const S = MUSCLES.find((m) => m.id === sel)
     if (S) for (const k of Object.keys(S.act) as Joint[]) a[k] = S.act[k]! * pose
     let anchor: XY | null = null
     const moving = pose > 0.02
-    const vis = MUSCLES.filter((m) => inView(m, region) && (m.ghost ? m.id === sel : shown(m, medial) && !removed.includes(m.id)))
+    // v ukázce úponů zůstane jen kostra, vybraný sval prosvítá
+    const marking = att && Boolean(S?.att)
+    const vis = MUSCLES.filter((m) => (marking ? m.id === sel && shown(m, medial) : inView(m, region) && (m.ghost ? m.id === sel : shown(m, medial) && !removed.includes(m.id))))
     const items: (Item & { l: number })[] = skeleton(a, region, medial).map((x: Layer) => ({ ...x, l: 0 }))
     for (const m of vis) {
       const on = m.id === sel
@@ -144,17 +162,20 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
         return { id, q: cached.q }
       })
       const stretched = moving && !on && drawn[0].q.ratio > 1.05
-      const c = PAL[on ? 'sel' : stretched ? 'str' : (depth(m, medial) as 1 | 2 | 3)]
+      const lit = on && !marking
+      const c = PAL[lit ? 'sel' : stretched && !marking ? 'str' : (depth(m, medial) as 1 | 2 | 3)]
       if (on) anchor = drawn[0].q.c
-      const html = drawn.map((x) => belly(x.q, x.id, c, on)).join('')
+      const html = drawn.map((x) => belly(x.q, x.id, c, lit)).join('')
       items.push({
         key: m.id, id: m.id, z: zone(m, medial), l: depth(m, medial),
         // svaly ze sousední oblasti, které do ní zasahují, výřez neroztahují
         fit: on || region === 'all' || m.reg[0] === region,
         faded: Boolean(sel && moving && !on && !stretched),
+        dim: marking ? 0.28 : 0,
         html: m.ghost ? `<g opacity=".62">${html}</g>` : html,
       })
     }
+    if (marking) items.push({ key: 'spots', z: 40, l: 0, fit: true, html: `<g pointer-events="none">${spots(S!, a)}</g>` })
     // vzadu nižší vrstva kostry a hlubší sval; vybraný sval před ostatními ve své hloubce
     items.sort((x, y) => x.z - y.z || y.l - x.l || Number(x.key === sel) - Number(y.key === sel))
     const mirror = base.x * 2 + base.w
@@ -375,6 +396,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
       if (turned) zoom = 1
       medial = next.medial
       region = next.region
+      att = next.att
       base = (medial && INSIDE[region]) || BOXES[region]
       removed = next.removed
       draw()

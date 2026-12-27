@@ -15,6 +15,7 @@ import type { Joint } from './rig'
 import { HK } from './hk'
 import { TRUP } from './trup'
 import { HLAVA } from './hlava'
+import { ATTACHMENTS } from './attachments'
 
 export type { Joint }
 /** oblast těla: hlava a krk, trup, hrudní a pánevní končetina */
@@ -55,7 +56,8 @@ export interface MuscleSource {
   /** vyklene se i tam, kde se délka na kresbě skoro nemění */
   swell?: 1
   /** šlacha zabíhá hrotem do bříška */
-  sp?: 1
+  /** bílá šlacha vybíhající do bříška: číslo udává, jak daleko (1 = třetina) */
+  sp?: number
   /** prostý pruh: při pohybu se natahuje rovnoměrně */
   lin?: 1
   /** kreslí se pod kostmi své končetiny (u trupu a hlavy pod kostrou) */
@@ -72,6 +74,9 @@ export interface MuscleSource {
   u: string
   /** co dělá */
   f: string
+  /** kde sval na kostře začíná (o) a kam se upíná (i): místa jako body; jeden bod = tečka, víc = čára,
+   *  se "Z" na konci plocha, s "*" na začátku na vnitřní straně */
+  att?: { o: string[]; i: string[] }
   /** hláška, když pohyb z boku není vidět */
   note?: string
 }
@@ -224,4 +229,4 @@ const PK: MuscleSource[] = [
  z:'hřeben a přední spodní trn kosti kyčelní, bederní povázka',u:'do povázky nad kolenem',f:'Ohýbá kyčel a natahuje koleno.'},
 ]
 
-export const SOURCE: MuscleSource[] = [...TRUP, ...HLAVA, ...HK, ...PK]
+export const SOURCE: MuscleSource[] = [...TRUP, ...HLAVA, ...HK, ...PK].map((m) => (ATTACHMENTS[m.id] ? { ...m, att: ATTACHMENTS[m.id] } : m))

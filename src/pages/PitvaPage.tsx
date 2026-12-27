@@ -3,7 +3,7 @@ import { Button } from '../components/ui'
 import { MUSCLES } from '../lib/pitva/drawing'
 import { START, bonesOnly, cut, hasInside, pick, showLayer, showMedial, showRegion, shown, undo, type Selection } from '../lib/pitva/state'
 import { GROUPS_OF, LAYER_NAME, REGIONS } from '../lib/pitva/labels'
-import { MAX_ZOOM, createViewer } from '../lib/pitva/viewer'
+import { MAX_ZOOM, SPOT, createViewer } from '../lib/pitva/viewer'
 
 const LAYERS = [
   { label: 'Povrch', to: (s: Selection) => showLayer(s, 1) },
@@ -14,6 +14,7 @@ const LAYERS = [
 ]
 const LEGEND = [['#b0443b', 'sval'], ['#ff7a1a', 'stahuje se'], ['#4a7fd6', 'protahuje se']]
 const zoomCls = 'flex h-[42px] w-[42px] items-center justify-center rounded-full border border-line bg-white/90 hover:bg-paper disabled:opacity-40'
+const dot = (color: string) => <i className="mr-1 inline-block h-2.5 w-2.5 rounded-full" style={{ background: color }} />
 
 // rozdělaná pitva přežije přepnutí na jinou stránku aplikace
 let remembered: Selection = START
@@ -24,8 +25,9 @@ export default function PitvaPage() {
   const [state, setState] = useState(remembered)
   const [angles, setAngles] = useState('')
   const [zoom, setZoom] = useState(1)
-  const { sel, removed, medial, region } = state
+  const { sel, removed, medial, region, att } = state
   const muscle = MUSCLES.find((m) => m.id === sel)
+  const marking = att && Boolean(muscle?.att)
 
   useEffect(() => {
     const v = createViewer(svg.current!, { onSelect: (id) => setState((s) => ({ ...s, sel: id })), onAngles: setAngles, onZoom: setZoom })
@@ -105,10 +107,21 @@ export default function PitvaPage() {
               <h2 className="text-lg font-semibold italic">{muscle.lat}</h2>
               <p className="text-sm text-muted">{medial ? 'vnitřní strana' : muscle.ghost ? 'podkožní sval' : `${LAYER_NAME[muscle.l - 1]} vrstva`}</p>
               <dl className="my-2 grid grid-cols-[5.5rem_1fr] gap-x-2 gap-y-1 text-sm">
-                <dt className="text-muted">Začátek</dt><dd>{muscle.z}</dd>
-                <dt className="text-muted">Úpon</dt><dd>{muscle.u}</dd>
+                <dt className="text-muted">{marking && dot(SPOT.o)}Začátek</dt><dd>{muscle.z}</dd>
+                <dt className="text-muted">{marking && dot(SPOT.i)}Úpon</dt><dd>{muscle.u}</dd>
                 <dt className="text-muted">Co dělá</dt><dd>{muscle.f}</dd>
               </dl>
+              {muscle.att && (
+                <button
+                  type="button"
+                  aria-pressed={att}
+                  className={`mb-2 rounded-full border px-3 py-1.5 text-sm ${att ? 'border-brand bg-brand text-white' : 'border-line bg-white hover:bg-paper'}`}
+                  onClick={() => setState((s) => ({ ...s, att: !s.att }))}
+                >
+                  Úpony na kostře
+                </button>
+              )}
+              {marking && <p className="mb-2 text-xs text-muted">Kroužek nebo čárkovaná čára leží na druhé straně kosti. Místa jsou přibližná.</p>}
             </>
           ) : (
             <>
