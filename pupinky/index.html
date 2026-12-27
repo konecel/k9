@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Mačkárna</title>
-<meta name="claude:search" content="Mačkárna je česká mobilní hra na mačkání beďarů, komedonů a pupínků na nakreslené pleti. Hráč drží nebo štípe prsty, telefon vibruje a pupínek vybuchne. Na tvrdohlavé jsou pomůcky: jehla, vatové tyčinky, smyčka, obklad a tampon.">
+<meta name="claude:search" content="Mačkárna je česká mobilní hra na mačkání beďarů, komedonů a pupínků na nakreslené pleti. Hráč drží nebo štípe prsty, telefon vibruje a pupínek vybuchne. Na tvrdohlavé jsou pomůcky: jehla, vatové tyčinky, smyčka, obklad tampon, pinzeta, náplast a mast. Má čtyři místa na těle, šéf beďara na konci, sklenici úlovků a pleť, která si vše pamatuje.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
@@ -20,15 +20,22 @@
   .meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#ffd166,#ef476f); }
   #toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 58px); transform: translateX(-50%); background: rgba(40,15,10,.85); padding: 9px 16px; border-radius: 14px; font-size: 14px; text-align: center; width: max-content; max-width: 90%; pointer-events: none; opacity: 0; transition: opacity .25s; }
   #toast.on { opacity: 1; }
-  .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 8px calc(env(safe-area-inset-bottom) + 8px); display: flex; gap: 6px; justify-content: center; }
-  .bar button { flex: 1; max-width: 84px; background: rgba(40,15,10,.68); color: #fff; border: 2px solid transparent; border-radius: 14px; padding: 7px 2px; font: 600 11px system-ui, sans-serif; cursor: pointer; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; flex-wrap: wrap; padding: 8px 8px calc(env(safe-area-inset-bottom) + 8px); display: flex; gap: 6px; justify-content: center; }
+  .bar button { flex: 1 0 calc(20% - 6px); max-width: 84px; background: rgba(40,15,10,.68); color: #fff; border: 2px solid transparent; border-radius: 14px; padding: 7px 2px; font: 600 11px system-ui, sans-serif; cursor: pointer; }
   .bar button b { display: block; font-size: 22px; line-height: 1.2; }
   .bar button.sel { border-color: #ffd166; background: rgba(90,40,20,.9); }
   .bar button[hidden] { display: none; }
   .bar button { min-width: 0; }
-  #lupaBtn { position: fixed; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 86px); width: 54px; height: 54px; border-radius: 50%; border: 2px solid transparent; background: rgba(40,15,10,.68); font-size: 24px; }
+  #lupaBtn, #jarBtn { position: fixed; right: 10px; bottom: calc(var(--bar, 80px) + 6px); width: 54px; height: 54px; border-radius: 50%; border: 2px solid transparent; background: rgba(40,15,10,.68); font-size: 24px; }
   #lupaBtn.sel { border-color: #ffd166; }
-  #nextFloat { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 86px); border: 0; border-radius: 99px; background: #d6455d; color: #fff; font: 700 15px system-ui, sans-serif; padding: 11px 22px; }
+  #jarBtn { right: auto; left: 10px; }
+  button.pill { pointer-events: auto; border: 0; color: #fff; font: 600 13px system-ui, sans-serif; cursor: pointer; }
+  .card { max-height: 100%; overflow-y: auto; }
+  .card canvas { display: block; margin: 0 auto 12px; max-width: 100%; }
+  .places { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .card .places button { padding: 12px 6px; border-radius: 14px; font-size: 14px; background: #f3d9cd; color: #3b1d14; }
+  .card .places button.sel { background: #d6455d; color: #fff; }
+  #nextFloat { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bar, 80px) + 14px); border: 0; border-radius: 99px; background: #d6455d; color: #fff; font: 700 15px system-ui, sans-serif; padding: 11px 22px; }
   .card button.ghost { background: none; color: #8a4434; font-size: 14px; padding: 12px; }
   .overlay { position: fixed; inset: 0; background: rgba(40,12,8,.72); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 5; }
   .overlay[hidden] { display: none; }
@@ -42,7 +49,7 @@
 <canvas id="game"></canvas>
 <div id="haps"></div>
 <div class="hud">
-  <div class="pill">Úroveň <span id="lvl">1</span></div>
+  <button class="pill" id="placeBtn">🙂 Obličej ▾</button>
   <div class="pill">💥 <span id="score">0</span></div>
   <div class="pill">Zbývá <span id="left">0</span></div>
   <div class="meter"><span>Podráždění</span><div><i id="irr"></i></div></div>
@@ -55,10 +62,39 @@
   <button data-tool="loop" hidden><b>➰</b>Smyčka</button>
   <button data-tool="compress" hidden><b>♨️</b>Obklad</button>
   <button data-tool="pad" hidden><b>🧴</b>Tampon</button>
+  <button data-tool="tweezers" hidden><b>🤌</b>Pinzeta</button>
+  <button data-tool="strip" hidden><b>🩹</b>Náplast</button>
+  <button data-tool="cream" hidden><b>✨</b>Mast</button>
   <button id="toolsBtn"><b>🧰</b>Pomůcky</button>
 </div>
 <button id="lupaBtn" aria-label="Lupa">🔍</button>
-<button id="nextFloat" hidden>Další obličej ➜</button>
+<button id="jarBtn" aria-label="Sklenice úlovků">🫙</button>
+<button id="nextFloat" hidden>Další místo ➜</button>
+<div class="overlay" id="map" hidden>
+  <div class="card">
+    <h1>Kam dnes?</h1>
+    <p id="dayText"></p>
+    <div class="places" id="places"></div>
+    <button id="tomorrow" class="ghost">🌙 Přeskočit na zítřek</button><br>
+    <button id="mapClose">Zpět</button>
+  </div>
+</div>
+<div class="overlay" id="jar" hidden>
+  <div class="card">
+    <h1>Úlovky</h1>
+    <canvas id="jarCv"></canvas>
+    <p id="jarText"></p>
+    <button id="jarClose">Zavřít</button>
+  </div>
+</div>
+<div class="overlay" id="stripView" hidden>
+  <div class="card">
+    <h1>Fuj, koukej!</h1>
+    <canvas id="stripCv"></canvas>
+    <p id="stripText"></p>
+    <button id="stripClose">Vyhodit</button>
+  </div>
+</div>
 <div class="overlay" id="start">
   <div class="card">
     <h1>Mačkárna</h1>
@@ -72,18 +108,22 @@
   <div class="card">
     <h1>Čistá pleť!</h1>
     <p id="doneText"></p>
-    <button id="next">Další obličej</button><br><button id="stay" class="ghost">Ještě si pohraju</button>
+    <button id="next">Další místo</button><br><button id="stay" class="ghost">Ještě si pohraju</button>
   </div>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
-const cv = $('game'), ctx = cv.getContext('2d');
+const cv = $('game');
+let ctx = cv.getContext('2d');
 const skin = document.createElement('canvas'), stains = document.createElement('canvas');
 const sctx = stains.getContext('2d');
 let W = 0, H = 0, DPR = 1, R = 30;
 
-let state = { level: 1, score: 0, irr: 0, tools: false, tool: 'fingers', pimples: [], started: false };
+let state = { level: 1, score: 0, irr: 0, tools: false, tool: 'fingers', pimples: [], started: false,
+  place: 'face', places: {}, scars: [], day: 0, dayOffset: 0, boss: false,
+  catches: [], counts: { had: 0, vacek: 0, strup: 0 }, best: { len: 0, thick: 0 } };
+let grab = null, strip = null; // tah pinzetou nebo náplastí; nalepená náplast
 let drops = [], lens = [], shake = 0, flash = 0;
 const pointers = new Map();
 let act = null; // probíhající stisk
@@ -136,6 +176,29 @@ function popSound(big) {
   o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .16);
 }
 
+// mlasknutí: několik krátkých šplouchnutí za sebou
+function squelch(k = .5) {
+  for (let i = 0; i < 3; i++) setTimeout(() => noise(rand(.04, .09), rand(250, 900), (.15 + k * .3), 'bandpass'), i * rand(25, 55));
+}
+// křupání strupu nebo lepidla
+function crunch(vol = .3) {
+  for (let i = 0; i < 5; i++) setTimeout(() => noise(rand(.008, .02), rand(2000, 6000), vol, 'highpass'), i * rand(8, 20));
+}
+let lastSizzle = 0;
+function sizzle() {
+  const now = performance.now(); if (now - lastSizzle < 350) return; lastSizzle = now;
+  noise(.45, 6500, .16, 'highpass'); crunch(.08);
+}
+function snap() { noise(.03, 1800, .9, 'bandpass'); squelch(.6); }
+
+/* ---------- místa na těle ---------- */
+const PLACES = {
+  face: { name: 'Obličej', icon: '🙂', count: 6, size: 1, mix: { black: .36, white: .24, pus: .26, deep: .14 }, must: ['deep', 'pus', 'black', 'white'], box: [.12, .88, .17, .76] },
+  nose: { name: 'Nos', icon: '👃', count: 13, size: .9, mix: { black: .8, white: .2 }, must: ['black', 'white'], box: [.2, .8, .17, .66] },
+  chin: { name: 'Brada', icon: '🧔', count: 5, size: 1.1, mix: { deep: .5, pus: .35, white: .15 }, must: ['deep', 'deep', 'pus'], box: [.14, .86, .34, .76] },
+  back: { name: 'Záda', icon: '🔙', count: 4, size: 1.5, mix: { pus: .55, deep: .25, black: .2 }, must: ['pus', 'deep'], box: [.14, .86, .2, .76] },
+};
+
 /* ---------- pleť ---------- */
 function paintSkin() {
   const g = skin.getContext('2d');
@@ -168,6 +231,34 @@ function paintSkin() {
     const x = rand(0, W), y = rand(0, H);
     g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 4, y - 6, x + rand(5, 11), y - rand(5, 12)); g.stroke();
   }
+  paintPlace(g, blob);
+}
+function paintPlace(g, blob) {
+  const oval = (x, y, rx, ry, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); };
+  g.lineCap = 'round';
+  const line = (pts, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(pts[0], pts[1]); g.bezierCurveTo(...pts.slice(2)); g.stroke(); };
+  g.save(); g.filter = 'blur(6px)';
+  if (state.place === 'nose') {
+    for (const d of [-1, 1]) {
+      line([W * (.5 + d * .2), 0, W * (.5 + d * .17), H * .3, W * (.5 + d * .46), H * .55, W * (.5 + d * .36), H * .72], 'rgba(120,55,40,.3)', W * .09);
+      oval(W * (.5 + d * .17), H * .755, W * .1, H * .022, 'rgba(70,25,20,.75)');
+    }
+    blob(W * .5, H * .6, W * .4, 'rgba(255,215,190,.45)');
+    line([W * .18, H * .71, W * .3, H * .83, W * .7, H * .83, W * .82, H * .71], 'rgba(120,55,40,.35)', 14);
+  } else if (state.place === 'chin') {
+    oval(W * .5, H * .15, W * .36, H * .045, '#b4565c');
+    oval(W * .5, H * .2, W * .3, H * .03, '#c46a6b');
+    line([W * .14, H * .15, W * .4, H * .175, W * .6, H * .175, W * .86, H * .15], '#6d2630', 7);
+    line([W * .28, H * .27, W * .42, H * .3, W * .58, H * .3, W * .72, H * .27], 'rgba(120,55,40,.35)', 16);
+    line([0, H * .66, W * .2, H * .92, W * .8, H * .92, W, H * .66], 'rgba(90,40,30,.4)', 30);
+  } else if (state.place === 'back') {
+    g.fillStyle = 'rgba(150,80,45,.14)'; g.fillRect(0, 0, W, H);
+    line([W * .5, 0, W * .46, H * .35, W * .54, H * .65, W * .5, H], 'rgba(110,50,35,.35)', 26);
+    for (const d of [-1, 1]) line([W * (.5 + d * .1), H * .2, W * (.5 + d * .42), H * .24, W * (.5 + d * .36), H * .4, W * (.5 + d * .14), H * .46], 'rgba(110,50,35,.25)', 22);
+  }
+  g.restore();
+  if (state.place === 'back') for (let i = 0; i < 70; i++) oval(rand(0, W), rand(0, H), rand(1, 3.5), rand(1, 3), 'rgba(125,65,35,.45)');
+  if (state.place === 'nose') for (let i = 0; i < 700; i++) oval(rand(W * .2, W * .8), rand(H * .3, H * .7), 1.4, 1.4, 'rgba(95,55,35,.35)');
 }
 
 function resize() {
@@ -209,31 +300,77 @@ const TYPES = {
   white: { size: .7,  rate: .62, pts: 15 },
   pus:   { size: 1,   rate: .42, pts: 30 },
   deep:  { size: 1.35, rate: .36, pts: 80 },
+  boss:  { size: 2.5, rate: .36, pts: 300 },
 };
-function newLevel() {
-  const n = 5 + state.level;
-  const kinds = ['deep', 'pus', 'black', 'white'];
+function makePimple(type, x, y) {
+  const p = { type, x, y, p: 0, popped: false, clean: false, pricked: false, soft: 0, age: 0 };
+  makeLook(p); p.k *= PLACES[state.place].size;
+  if (type === 'boss') { p.k = 1; p.sq = 1; p.stage = 0; p.geyser = 0; p.rest = null; p.blood = 4; p.heads = [{ dx: 0, dy: 0, r: 1.1 }, { dx: -.5, dy: .25, r: .45 }, { dx: .45, dy: -.35, r: .5 }]; }
+  return p;
+}
+function addPimples(n, must) {
+  const cfg = PLACES[state.place], [x0, x1, y0, y1] = cfg.box, kinds = [...must];
   while (kinds.length < n) {
-    const r = Math.random();
-    kinds.push(r < .36 ? 'black' : r < .6 ? 'white' : r < .86 ? 'pus' : 'deep');
+    let r = Math.random();
+    for (const [type, share] of Object.entries(cfg.mix)) { r -= share; if (r <= 0) { kinds.push(type); break; } }
   }
-  state.pimples = [];
   for (const type of kinds) {
     let x, y, tries = 0;
-    do { x = rand(.12, .88); y = rand(.17, .8); tries++; }
-    while (tries < 200 && state.pimples.some(p => Math.hypot((p.x - x) * W, (p.y - y) * H) < R * 2.6));
-    const p = { type, x, y, p: 0, popped: false, clean: false, pricked: false, soft: 0, age: 0 };
-    makeLook(p); state.pimples.push(p);
+    do { x = rand(x0, x1); y = rand(y0, y1); tries++; }
+    while (tries < 200 && state.pimples.some(p => Math.hypot((p.x - x) * W, (p.y - y) * H) < R * (cfg.count > 9 ? 1.7 : 2.4)));
+    state.pimples.push(makePimple(type, x, y));
   }
-  sctx.clearRect(0, 0, W, H);
-  drops = []; lens = []; state.irr = 0; act = null; state.scabHint = false; $('nextFloat').hidden = true;
-  hud();
 }
+// z vymačkaného beďaru zůstane jen jizva
+function addScar(p) {
+  state.scars.push({ x: p.x, y: p.y, size: pr(p) / R, scar: p.scar, scarShape: p.scarShape, lift: p.lift, healed: 0 });
+  if (state.scars.length > 24) state.scars.shift();
+}
+const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5) + state.dayOffset;
+function newRound() {
+  state.pimples.filter(p => p.popped).forEach(addScar);
+  state.pimples = []; state.boss = false; state.day = today();
+  addPimples(PLACES[state.place].count + Math.min(4, Math.floor(state.level / 4)), PLACES[state.place].must);
+}
+// co se s pletí stalo přes noc
+function newDay() {
+  if (!state.pimples.length || state.day >= today()) return false;
+  let inflamed = 0;
+  const keep = [];
+  for (const p of state.pimples) {
+    if (!p.popped) { // neřešený beďar uzraje
+      if (p.type === 'white' && Math.random() < .5) p.type = 'pus';
+      else if (p.type === 'pus' && Math.random() < .35) p.type = 'deep';
+      p.p = 0; keep.push(p);
+    } else if (p.type !== 'boss' && !p.clean && Math.random() < .5) { // nevydezinfikovaná ranka se zanítí
+      const q = makePimple('pus', p.x, p.y); q.oldScar = p.scar; keep.push(q); addScar(p); inflamed++;
+    } else addScar(p);
+  }
+  state.scars.forEach(c => c.healed = 0);
+  state.pimples = keep; state.boss = false; state.day = today();
+  addPimples(keep.length + 2 + Math.floor(rand(0, 3)), []);
+  setTimeout(() => toast(inflamed ? `Přes noc se zanítilo ranek: ${inflamed}. A vyrostly nové!` : 'Přes noc vyrostly nové beďary!', 3500), 100);
+  return true;
+}
+function stash() { state.places[state.place] = { pimples: state.pimples, scars: state.scars, day: state.day, boss: state.boss }; }
+function cleanScreen() {
+  sctx.clearRect(0, 0, W, H); drops = []; lens = []; state.irr = 0; release(); strip = null; state.scabHint = false;
+  $('nextFloat').hidden = true; $('done').hidden = true;
+}
+function goPlace(name, fresh) {
+  stash(); cleanScreen();
+  state.place = name;
+  Object.assign(state, { pimples: [], scars: [], day: 0, boss: false }, state.places[name]);
+  if (!state.pimples.length || (!newDay() && fresh && allDone())) newRound();
+  paintSkin(); hud(); save(); checkDone();
+}
+const KEY = 'mackarna-v2';
+function save() { stash(); try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 const px = p => p.x * W, py = p => p.y * H, pr = p => R * TYPES[p.type].size * p.k;
 const ready = p => p.type !== 'deep' || p.pricked || p.soft >= 1;
 
 function hud() {
-  $('lvl').textContent = state.level;
+  $('placeBtn').textContent = `${PLACES[state.place].icon} ${PLACES[state.place].name} ▾`;
   $('score').textContent = state.score;
   $('left').textContent = state.pimples.filter(p => !p.popped || p.rest).length;
 }
@@ -250,13 +387,15 @@ function showTools(on) {
   state.tools = on;
   document.querySelectorAll('[data-tool]').forEach(b => { if (b.dataset.tool !== 'fingers') b.hidden = !on; });
   if (!on) selectTool('fingers');
+  document.documentElement.style.setProperty('--bar', $('bar').offsetHeight + 'px');
 }
 
 /* ---------- výbuch ---------- */
 function pop(p) {
   const x = px(p), y = py(p), big = p.type === 'pus' || p.type === 'deep';
+  if (p.type === 'boss') return bossStage(p);
   p.popped = true; p.age = 0; p.p = 0;
-  p.scar = { black: .4, white: .5, pus: .75, deep: 1 }[p.type] + (p.pricked ? .15 : 0);
+  p.scar = Math.max(p.oldScar ? p.oldScar + .2 : 0, { black: .4, white: .5, pus: .75, deep: 1 }[p.type] + (p.pricked ? .15 : 0));
   if (p.type !== 'deep') dropOut(p, p.worm, 'had');
   const n = { black: 8, white: 22, pus: 70, deep: 130 }[p.type];
   for (let i = 0; i < n; i++) {
@@ -275,20 +414,60 @@ function pop(p) {
   if (p.rest) toast('Ještě tam něco je! Zmáčkni ranku znovu 👀', 2600);
   checkDone();
 }
+const allDone = () => state.pimples.every(q => q.popped && !q.rest);
 function checkDone() {
-  if (!state.pimples.every(q => q.popped && !q.rest)) return;
-  const level = state.level;
+  if (!allDone()) return;
+  const list = state.pimples;
   setTimeout(() => {
-    if (state.level !== level) return;
+    if (state.pimples !== list || !allDone()) return;
+    if (!state.boss) {
+      state.boss = true; release();
+      state.pimples.push(makePimple('boss', .5, .46)); hud();
+      toast('⚠️ ŠÉF BEĎAR! Má tři váčky.', 3200); vib([200, 100, 200, 100, 400]); popSound(true); shake = 14;
+      return;
+    }
+    if (!$('done').hidden || !$('nextFloat').hidden) return;
     const clean = state.pimples.filter(q => q.clean).length;
-    $('doneText').textContent = `Vymačkáno ${state.pimples.length}, vydezinfikováno ${clean}. Skóre ${state.score}.`;
+    $('doneText').textContent = `Vymačkáno ${state.pimples.length}, vydezinfikováno ${clean}. Skóre ${state.score}. Vydezinfikované ranky se přes noc nezanítí.`;
     $('done').hidden = false; vib([60, 60, 60, 60, 200]);
   }, 1500);
 }
-// vymáčknutý kus zůstane ležet na kůži
-function dropOut(p, worm, kind) {
+// šéf: třikrát váček, potom gejzír
+function bossStage(p) {
+  p.p = 0;
+  if (p.geyser > 0) return;
+  if (p.stage < 3) {
+    p.stage++; dropOut(p, makeWorm('pus'), 'vacek');
+    burst(p, 45, 380); popSound(true); squelch(1); vib([160, 40, 120]); shake = 9;
+    state.score += 40; hud(); toast(`Váček ${p.stage}/3 venku!` + (p.stage === 3 ? ' A teď to přijde…' : ''), 1800);
+  } else { p.geyser = 2.8; release(); toast('GEJZÍÍÍR! 🌋', 2800); }
+}
+function burst(p, n, speed) {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, 6.28), v = rand(40, speed);
+    drops.push({ x: px(p), y: py(p), vx: Math.cos(a) * v, vy: Math.sin(a) * v - rand(60, 220), r: rand(2, 7), life: rand(.2, .7), c: Math.random() < .15 ? '#a5202a' : pick(['#f4e6a1', '#e8d27a', '#fbf1c4']) });
+  }
+}
+function geyser(p, dt) {
+  p.geyser -= dt; shake = 12;
+  for (let i = 0; i < 6; i++) drops.push({ x: px(p), y: py(p), vx: rand(-200, 200), vy: rand(-750, -250), r: rand(2.5, 9), life: rand(.4, 1.3), c: Math.random() < .2 ? '#a5202a' : pick(['#f4e6a1', '#e8d27a', '#fbf1c4']) });
+  if (Math.random() < dt * 8) { lens.push({ x: rand(0, W), y: rand(0, H * .7), r: rand(6, 26), a: 1 }); squelch(.9); vib(180); }
+  if (p.geyser <= 0) {
+    p.geyser = 0; p.popped = true; p.age = 0; p.scar = 1.6; flash = 1;
+    state.score += TYPES.boss.pts; hud(); popSound(true); vib([400, 80, 300]);
+    toast('Šéf je poražen! +300 👑', 2600); checkDone();
+  }
+}
+// vymáčknutý kus zůstane ležet na kůži a přibude do sklenice
+function dropOut(p, worm, kind, extra = 1) {
   const side = Math.random() < .5 ? -1 : 1;
   p.out.push({ kind, worm, dx: side * rand(.7, 2), dy: rand(-.4, 1.8), rot: rand(-3.14, 3.14) });
+  state.counts[kind]++;
+  if (kind !== 'had') return;
+  const len = +(worm.len * pr(p) * .12 * extra).toFixed(1), thick = +(worm.thick * pr(p) * .12).toFixed(1);
+  state.catches.push({ worm, len }); if (state.catches.length > 24) state.catches.shift();
+  if (len > state.best.len) { if (state.best.len) setTimeout(() => toast(`🏆 Rekord: háďátko ${len} mm!`, 2200), 900); state.best.len = len; }
+  state.best.thick = Math.max(state.best.thick, thick);
 }
 // druhá část beďaru
 function popRest(p) {
@@ -317,7 +496,7 @@ function bleed(p, amount) {
 // stržení strupu: ranka znovu krvácí a jizva se prohloubí
 function rip(p) {
   dropOut(p, null, 'strup');
-  p.scab = 0; p.peel = 0; p.heal = 0; p.clean = false; p.dry = false;
+  p.scab = 0; p.peel = 0; p.heal = 0; p.clean = false; p.dry = false; crunch(.5);
   p.scar = Math.min(1.8, p.scar + .3);
   p.blood = rand(1, 2.2); p.bead = .5;
   state.irr = clamp(state.irr + 8, 0, 90);
@@ -331,6 +510,119 @@ function squeezeWound(p, step) {
   if (p.rest) { p.p = Math.min(1, p.p + step); if (p.p >= 1) { popRest(p); return true; } }
   else { p.p = Math.min(1, p.p + step * 1.5); if (p.p > .35) bleed(p, step * 1.6); }
   return false;
+}
+
+/* ---------- pinzeta ---------- */
+function tweezerStart(f) {
+  const p = find(f.x, f.y, false) || find(f.x, f.y, true);
+  if (!p) return;
+  let w = null;
+  if (!p.popped) {
+    if (p.type !== 'black' && p.type !== 'white') return toast('Nejdřív ho vymáčkni, pak je co chytat');
+    w = p.worm;
+  } else if (p.rest && p.rest.kind === 'had') w = p.rest.worm;
+  if (!w) return toast(p.rest ? 'Váček pinzetou nechytíš, vymáčkni ho' : 'Tady už nic není');
+  grab = { kind: 'tw', p, w, x: f.x, y: f.y, k: 0, fast: 0, t: performance.now(), buzz: 0 };
+  vib(20); crunch(.15);
+}
+const twNeed = g => Math.max(R * 3, g.w.len * pr(g.p) * 1.3);
+function tweezerMove(x, y) {
+  const g = grab, now = performance.now(), dt = Math.max(8, now - g.t);
+  const speed = Math.hypot(x - g.x, y - g.y) / dt * 1000;
+  g.fast = g.fast * .6 + speed * .4; g.x = x; g.y = y; g.t = now;
+  const k = clamp(Math.hypot(x - px(g.p), y - py(g.p)) / twNeed(g), 0, 1);
+  if (k > g.k + .04) { vib(Math.round(12 + k * 30)); if (Math.random() < .35) squelch(k * .3); }
+  g.k = Math.max(g.k, k);
+  if (g.fast > R * 14 && g.k > .15) return tweezerEnd(false);
+  if (g.k >= 1) tweezerEnd(true);
+}
+function tweezerEnd(whole) {
+  const { p, w, k } = grab; grab = null;
+  if (!p.popped) { p.popped = true; p.age = 0; p.p = 0; p.scar = .3; p.rest = null; state.score += TYPES[p.type].pts; }
+  if (whole) {
+    dropOut(p, w, 'had', 1.4); p.rest = null; state.score += 40;
+    snap(); vib([80, 40, 80]); toast('Vytažené celé! +40 🎯', 1800);
+  } else { // přetrhlo se, zbytek zůstal uvnitř
+    dropOut(p, { ...w, len: w.len * k }, 'had');
+    p.rest = { kind: 'had', worm: { ...w, len: Math.max(1.2, w.len * (1 - k)), tip: null } };
+    snap(); vib([150]); toast('Přetrhlo se! Táhni pomaleji. Zbytek je pořád uvnitř.', 2600);
+  }
+  burst(p, 8, 140); p.clean = false; hud(); checkDone();
+}
+
+/* ---------- náplast ---------- */
+const stripW = () => R * 6, stripH = () => R * 3.2;
+const inStrip = (x, y) => strip && Math.abs(x - strip.x) < stripW() / 2 && Math.abs(y - strip.y) < stripH() / 2;
+function stripStart(f) {
+  if (!strip) { strip = { x: f.x, y: f.y, set: 0, peel: 0 }; squelch(.2); vib(30); return toast('Nalepeno. Počkej, až zaschne…'); }
+  if (strip.set < 1) return toast('Ještě schne…', 900);
+  if (!inStrip(f.x, f.y)) return toast('Chytni náplast a strhni ji', 1400);
+  grab = { kind: 'strip', sx: f.x, sy: f.y, x: f.x, y: f.y, base: strip.peel, buzz: 0, t: performance.now() };
+}
+function stripPulled(amount) {
+  const before = strip.peel;
+  strip.peel = clamp(amount, strip.peel, 1);
+  if (Math.floor(strip.peel * 14) > Math.floor(before * 14)) { crunch(.3); vib(18); }
+  if (strip.peel >= 1) stripDone();
+}
+function stripDone() {
+  const plugs = [];
+  let caught = 0;
+  for (const p of state.pimples) {
+    if (p.popped || !inStrip(px(p), py(p)) || (p.type !== 'black' && p.type !== 'white')) continue;
+    p.popped = true; p.age = 0; p.p = 0; p.scar = .25; p.rest = null; caught++;
+    state.score += TYPES[p.type].pts; dropOut(p, p.worm, 'had'); p.out.pop(); // zůstane na náplasti, ne na kůži
+    plugs.push({ x: (px(p) - strip.x) / stripW() + .5, y: (py(p) - strip.y) / stripH() + .5, len: p.worm.len * 9, w: 4 + p.worm.thick * 10, c: p.worm.c, tip: p.worm.tip || p.worm.c });
+  }
+  const tiny = Math.round(rand(25, 45)) * (state.place === 'nose' ? 2 : 1);
+  for (let i = 0; i < tiny; i++) plugs.push({ x: rand(.06, .94), y: rand(.15, .9), len: rand(3, 14), w: rand(1.2, 3), c: pick(['#e9cf8f', '#d8b56a', '#f1e2b4']), tip: pick(['#e9cf8f', '#4a3020']) });
+  strip = null; grab = null; state.score += 10; hud();
+  noise(.25, 3500, .6, 'highpass'); vib([120, 30, 60]);
+  showStrip(plugs, caught); checkDone();
+}
+function showStrip(plugs, caught) {
+  const c = $('stripCv'), w = Math.min(300, W - 96), h = w * .62, g = c.getContext('2d');
+  c.width = w * DPR; c.height = h * DPR; c.style.width = w + 'px'; c.style.height = h + 'px';
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.fillStyle = '#b9c8d6'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(0,0,0,.06)';
+  for (let i = -h; i < w; i += 9) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke(); }
+  g.lineCap = 'round';
+  for (const q of plugs.sort((a, b) => a.y - b.y)) {
+    const x = q.x * w, y = q.y * h, lean = rand(-3, 3);
+    q.len *= 1.7; q.w *= 1.6;
+    g.fillStyle = q.c; g.beginPath(); g.moveTo(x - q.w / 2, y); g.lineTo(x + lean, y - q.len); g.lineTo(x + q.w / 2, y); g.fill();
+    g.fillStyle = q.tip; g.beginPath(); g.arc(x + lean, y - q.len, q.w * .28 + .6, 0, 7); g.fill();
+  }
+  $('stripText').textContent = `Na náplasti: ${plugs.length} mazových čepů. Velkých komedonů: ${caught}. +10`;
+  setTimeout(() => $('stripView').hidden = false, 500);
+}
+
+/* ---------- mast na jizvy ---------- */
+function cream(x, y, amount) {
+  for (const c of state.scars) {
+    if (Math.hypot(c.x * W - x, c.y * H - y) > R * 1.6) continue;
+    if (c.healed >= .35) { if (!c.told) { c.told = true; toast('Na dnešek stačí, zbytek zítra 🌙', 1800); } continue; }
+    c.healed += amount; c.scar -= amount;
+    if (!c.told2) { c.told2 = true; toast('Jizva se hojí…', 1200); }
+    if (c.scar < .15) { state.scars.splice(state.scars.indexOf(c), 1); state.score += 15; hud(); toast('Jizva zmizela! +15 ✨', 1800); return; }
+  }
+  for (const p of state.pimples) if (p.popped && !p.rest && Math.hypot(px(p) - x, py(p) - y) < R * 1.6) p.scar = Math.max(.15, p.scar - amount * .5);
+}
+
+/* ---------- sklenice ---------- */
+function showJar() {
+  const c = $('jarCv'), w = 220, h = 250;
+  c.width = w * DPR; c.height = h * DPR; c.style.width = w + 'px'; c.style.height = h + 'px';
+  const main = ctx; ctx = c.getContext('2d'); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = 'rgba(150,200,215,.3)'; ctx.fillRect(20, 30, 180, 210);
+  state.catches.forEach((it, i) => worm(48 + (i % 5) * 31, 232 - Math.floor(i / 5) * 36, 9, it.worm, 1, Math.sin(i * 2.7) * .9));
+  ctx.strokeStyle = '#6d97a5'; ctx.lineWidth = 4; ctx.strokeRect(20, 30, 180, 210);
+  ctx.fillStyle = '#8a5a3c'; ctx.fillRect(34, 8, 152, 22);
+  ctx = main;
+  const n = state.counts;
+  $('jarText').textContent = `Háďátek ${n.had}, váčků ${n.vacek}, strupů ${n.strup}. Nejdelší: ${state.best.len} mm, nejtlustší: ${state.best.thick} mm.`;
+  $('jar').hidden = false;
 }
 
 /* ---------- ovládání ---------- */
@@ -355,6 +647,7 @@ function fail() {
 }
 // krátké ťuknutí v Safari = jedno zmáčknutí
 function tap() {
+  if (tapMode && grab && grab.kind === 'strip' && performance.now() - grab.t < 250) return stripPulled(strip.peel + .25);
   if (!tapMode || !act || state.tool === 'compress' || performance.now() - act.since > 250) return;
   const { p } = act, cap = ready(p) ? 1 : .72;
   if (act.peeling) {
@@ -366,22 +659,26 @@ function tap() {
   const step = TYPES[p.type].rate * .5 * (state.tool === 'loop' ? 2 : state.tool === 'swabs' ? 1.3 : 1);
   const before = p.p;
   p.p = Math.min(cap, p.p + step);
-  noise(.07, 350 + p.p * 500, .25);
+  squelch(p.p * .6);
   if (p.p >= 1) pop(p);
   else if (before >= cap - .15 && cap < 1) fail();
 }
 function release() {
-  if (act) vib(0);
-  act = null;
+  if (act || grab) vib(0);
+  act = null; grab = null;
 }
 function start() {
   const f = focusPoint();
   if (!f) return release();
   const t = state.tool;
   if (t === 'pad') return wipe(f.x, f.y);
+  if (t === 'cream') return cream(f.x, f.y, .04);
+  if (t === 'tweezers') return tweezerStart(f);
+  if (t === 'strip') return stripStart(f);
   const p = find(f.x, f.y, false) || find(f.x, f.y, true);
   if (!p) { release(); return; }
   if (p.popped && (t === 'needle' || t === 'compress')) return;
+  if (p.geyser > 0) return;
   if (t === 'needle') {
     if (p.pricked) return;
     p.pricked = true; vib(45); noise(.05, 4000, .3, 'highpass');
@@ -398,6 +695,7 @@ function wipe(x, y) {
   sctx.beginPath(); sctx.arc(x, y, R * 1.6, 0, 7); sctx.fill(); sctx.restore();
   lens = lens.filter(l => Math.hypot(l.x - x, l.y - y) > R * 1.8);
   state.irr = clamp(state.irr - .5, 0, 100);
+  if (find(x, y, true)) sizzle();
   const p = find(x, y, true);
   for (const q of state.pimples) q.out = q.out.filter(o => Math.hypot(px(q) + o.dx * pr(q) - x, py(q) + o.dy * pr(q) - y) > R * 1.6);
   if (p) p.bead = 0;
@@ -420,6 +718,9 @@ function move(e) {
   if (!pointers.has(e.pointerId)) return;
   pointers.set(e.pointerId, pos(e));
   if (state.tool === 'pad') wipe(e.clientX, e.clientY);
+  if (state.tool === 'cream') cream(e.clientX, e.clientY, .006);
+  if (grab && grab.kind === 'tw') tweezerMove(e.clientX, e.clientY);
+  if (grab && grab.kind === 'strip') { grab.x = e.clientX; grab.y = e.clientY; stripPulled(grab.base + Math.hypot(grab.x - grab.sx, grab.y - grab.sy) / (R * 6)); }
 }
 function up(e) {
   if (e.type === 'pointerup' && pointers.size === 1 && pointers.has(e.pointerId)) tap();
@@ -441,7 +742,31 @@ $('haps').addEventListener('touchmove', e => e.preventDefault(), { passive: fals
 document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => selectTool(b.dataset.tool)));
 $('toolsBtn').addEventListener('click', () => showTools(!state.tools));
 $('go').addEventListener('click', () => { audio(); vib(60); state.started = true; $('start').hidden = true; });
-function nextLevel() { state.level++; $('done').hidden = true; newLevel(); }
+function nextLevel() {
+  state.level++;
+  const names = Object.keys(PLACES);
+  goPlace(names[(names.indexOf(state.place) + 1) % names.length], true);
+}
+function showMap() {
+  release(); stash();
+  $('dayText').textContent = state.dayOffset ? `Přeskočeno dní: ${state.dayOffset}. Pleť si vše pamatuje.` : 'Pleť si pamatuje, co se s ní dělo.';
+  $('places').replaceChildren(...Object.entries(PLACES).map(([name, cfg]) => {
+    const b = document.createElement('button'), d = state.places[name];
+    const left = d && d.pimples.length ? d.pimples.filter(p => !p.popped || p.rest).length : null;
+    b.textContent = `${cfg.icon} ${cfg.name}` + (left === null ? '' : ` (${left})`);
+    b.className = name === state.place ? 'sel' : '';
+    b.onclick = () => { $('map').hidden = true; if (name !== state.place) goPlace(name); };
+    return b;
+  }));
+  $('map').hidden = false;
+}
+$('placeBtn').addEventListener('click', showMap);
+$('mapClose').addEventListener('click', () => $('map').hidden = true);
+$('tomorrow').addEventListener('click', () => { state.dayOffset++; $('map').hidden = true; goPlace(state.place); });
+$('jarBtn').addEventListener('click', showJar);
+$('jarClose').addEventListener('click', () => $('jar').hidden = true);
+$('stripClose').addEventListener('click', () => $('stripView').hidden = true);
+setInterval(() => { if (state.started && !act && !grab) save(); }, 3000);
 $('next').addEventListener('click', nextLevel);
 $('nextFloat').addEventListener('click', nextLevel);
 $('stay').addEventListener('click', () => { $('done').hidden = true; $('nextFloat').hidden = false; });
@@ -453,6 +778,11 @@ if (tapMode) $('vibNote').textContent = 'Na iPhonu na beďar rychle ťukej, kaž
 
 /* ---------- simulace ---------- */
 function update(dt) {
+  if (strip) {
+    if (strip.set < 1) { strip.set = Math.min(1, strip.set + dt / 2.5); if (strip.set >= 1) { toast('Zaschlo! Táhni 🩹', 1600); vib(30); } }
+    else if (grab && grab.kind === 'strip') stripPulled(strip.peel + dt * .15);
+  }
+  for (const p of state.pimples) if (p.geyser > 0) geyser(p, dt);
   if (act) {
     const { p } = act, f = focusPoint();
     if (!f || (p.popped && !act.after)) release();
@@ -463,13 +793,13 @@ function update(dt) {
       p.peel = clamp(Math.max(p.peel + dt * .3, pulled), 0, 1);
       if (f.x !== act.sx || f.y !== act.sy) p.lift = Math.atan2(f.y - act.sy, f.x - act.sx);
       act.buzz -= dt;
-      if (act.buzz <= 0 || p.peel - before > .08) { vib(14); noise(.04, 2800, .18, 'highpass'); act.buzz = .14; }
+      if (act.buzz <= 0 || p.peel - before > .08) { vib(14); crunch(.22); act.buzz = .14; }
       if (p.peel >= 1) { rip(p); release(); }
     }
     else if (act.after) {
       const mult = state.tool === 'swabs' || state.tool === 'loop' ? 1.3 : 1;
       act.buzz -= dt;
-      if (act.buzz <= 0) { vib(Math.round(10 + p.p * 45)); if (Math.random() < .5) noise(.06, 500, .14); act.buzz = .18; }
+      if (act.buzz <= 0) { vib(Math.round(10 + p.p * 45)); if (Math.random() < .5) squelch(.2); act.buzz = .18; }
       state.irr = clamp(state.irr + dt * 3, 0, 80);
       if (squeezeWound(p, dt * .55 * mult)) release();
     }
@@ -489,11 +819,11 @@ function update(dt) {
       p.p = Math.min(cap, p.p + dt * TYPES[p.type].rate * mult);
       const harsh = state.tool === 'fingers' ? 9 : state.tool === 'swabs' ? 3 : 2;
       // u tvrdého beďaru se podráždění zastaví na 60, ať po pomůckách zbude rezerva
-      if (ready(p) || state.irr < 60) state.irr = clamp(state.irr + dt * harsh, 0, 100);
+      if (ready(p) || state.irr < 60) state.irr = clamp(state.irr + dt * harsh * (p.type === 'boss' ? .35 : 1), 0, 100);
       act.buzz -= dt;
       if (act.buzz <= 0) {
         vib(Math.round(12 + p.p * p.p * 110));
-        if (Math.random() < p.p) noise(.07, 350 + p.p * 500, .12 + p.p * .15);
+        if (Math.random() < p.p) squelch(p.p * .5);
         act.buzz = .2 - p.p * .08;
       }
       if (p.p >= 1) { pop(p); release(); }
@@ -653,7 +983,8 @@ function drawPimple(p, time) {
       glow(hx - hr * .3, hy - hr * .3, hr * 1.25, white ? '#fffaf0' : '#fff6c2', white ? 'rgba(236,220,190,.85)' : 'rgba(222,188,70,.9)');
       dot(hx - hr * .35, hy - hr * .38, hr * .2, 'rgba(255,255,255,.85)');
     }
-    if (!deep && p.p > .72) worm(x, y, r, p.worm, (p.p - .72) / .28 * .6);
+    if (p.type === 'boss') for (let i = 0; i < 3; i++) dot(x + (i - 1) * r * .28, y + r * 1.25, r * .09, i < p.stage ? '#ffd166' : 'rgba(60,15,10,.6)');
+    if (!deep && p.type !== 'boss' && p.p > .72) worm(x, y, r, p.worm, (p.p - .72) / .28 * .6);
     dot(x - r * .5 * s, y - r * .5 * s, r * .09, 'rgba(255,255,255,.7)');
     if (p.pricked) dot(x + 2, y + 2, 3, '#85101a');
     if (p.soft > 0 && p.soft < 1) {
@@ -688,6 +1019,29 @@ function swab(x, y, angle) {
   ctx.beginPath(); ctx.ellipse(R * .45, 0, R * .6, R * .36, 0, 0, 7); ctx.fill();
   ctx.restore();
 }
+function drawStrip() {
+  if (!strip) return;
+  const w = stripW(), h = stripH(), x = strip.x - w / 2, y = strip.y - h / 2, cut = w * strip.peel;
+  const wet = 1 - strip.set;
+  ctx.fillStyle = `rgba(235,242,248,${.5 + strip.set * .42})`; ctx.fillRect(x + cut, y, w - cut, h);
+  ctx.strokeStyle = 'rgba(120,135,150,.5)'; ctx.lineWidth = 1.5; ctx.strokeRect(x + cut, y, w - cut, h);
+  if (wet > 0) { ctx.fillStyle = '#4aa3ff'; ctx.fillRect(x, y + h + 5, w * strip.set, 5); }
+  if (cut > 0) { // odchlípnutý konec
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x + cut, y + 8, Math.min(cut, w - cut) + 10, h);
+    ctx.fillStyle = '#cfd9e2'; ctx.fillRect(x + cut, y - 6 - strip.peel * 14, Math.min(cut, w * .55), h);
+  }
+}
+function drawTweezers() {
+  if (!grab || grab.kind !== 'tw') return;
+  const { p, w, x, y, k } = grab, ox = px(p), oy = py(p), r = pr(p), thick = Math.max(3, r * w.thick * (1.5 - k * .7));
+  const mx = (ox + x) / 2 + Math.sin(w.ph) * r * w.curl * (1 - k), my = (oy + y) / 2 + Math.cos(w.ph) * r * w.curl * (1 - k);
+  ctx.lineCap = 'round';
+  for (const [c, width, dy] of [['rgba(90,35,25,.25)', thick * 2, 4], [w.c, thick * 2, 0], ['rgba(255,255,255,.4)', thick * .6, -thick * .4]]) {
+    ctx.strokeStyle = c; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(ox, oy + dy); ctx.quadraticCurveTo(mx, my + dy, x, y + dy); ctx.stroke();
+  }
+  ctx.strokeStyle = '#b9c0c8'; ctx.lineWidth = 7;
+  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + d * 3, y); ctx.quadraticCurveTo(x + R * (1 + d * .8), y + R * 1.6, x + R * 3, y + R * 4); ctx.stroke(); }
+}
 function drawTools(zoomed) {
   if (!act) return;
   const { p } = act, x = px(p), y = py(p), r = pr(p), gap = r * (1.55 - p.p * .95);
@@ -715,7 +1069,9 @@ function scene(time, zoomed) {
   ctx.drawImage(skin, 0, 0, W, H);
   if (state.irr > 5) { ctx.fillStyle = `rgba(200,40,40,${state.irr / 100 * .2})`; ctx.fillRect(0, 0, W, H); }
   ctx.drawImage(stains, 0, 0, W, H);
+  for (const c of state.scars) drawScar(c, c.x * W, c.y * H, c.size * R);
   for (const p of state.pimples) drawPimple(p, time);
+  drawStrip();
   if (act && state.tool !== 'compress') { // záhyby od stisku
     const x = px(act.p), y = py(act.p), r = pr(act.p);
     ctx.strokeStyle = `rgba(120,45,35,${act.p.p * .55})`; ctx.lineWidth = 2;
@@ -724,12 +1080,13 @@ function scene(time, zoomed) {
     }
   }
   drawTools(zoomed);
+  drawTweezers();
   for (const d of drops) dot(d.x, d.y, d.r, d.c);
 }
 
 /* ---------- lupa ---------- */
 let lupa = false, look = null;
-const NAMES = { black: 'Otevřený komedon', white: 'Uzavřený komedon', pus: 'Hnisavý pupínek', deep: 'Podkožní beďar' };
+const NAMES = { boss: 'ŠÉF BEĎAR', black: 'Otevřený komedon', white: 'Uzavřený komedon', pus: 'Hnisavý pupínek', deep: 'Podkožní beďar' };
 function drawLupa(time) {
   const f = focusPoint();
   if (f) look = act ? { x: px(act.p), y: py(act.p) } : { x: f.x, y: f.y };
@@ -781,19 +1138,25 @@ function loop(now) {
 }
 
 addEventListener('resize', () => { release(); resize(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pointers.clear(); release(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pointers.clear(); release(); if (state.started) save(); } });
 
 function boot(saved) {
+  if (!saved || !saved.pimples || !saved.pimples.length) {
+    try { saved = JSON.parse(localStorage.getItem(KEY)); if (saved) saved.started = false; } catch (e) { saved = null; }
+  }
+  if (saved && saved.place) state.place = saved.place;
   resize();
   if (saved && saved.pimples && saved.pimples.length) {
-    state = saved; $('start').hidden = state.started;
+    state = { ...state, ...saved }; $('start').hidden = state.started;
     state.pimples.forEach(p => {
       if (!p.worm) makeLook(p);
       else if (!p.scarShape) { makeScarLook(p); if (p.popped) p.scar = .7; }
     });
+    if (!state.day) state.day = today();
+    newDay();
     const tool = state.tool; showTools(state.tools); selectTool(tool); hud();
     checkDone();
-  } else newLevel();
+  } else { newRound(); showTools(false); hud(); }
   requestAnimationFrame(loop);
 }
 window.claude?.hot?.snapshot(() => state);
