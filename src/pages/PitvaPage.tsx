@@ -12,7 +12,7 @@ const LAYERS = [
   { label: 'Vnitřní strana', to: showMedial },
   { label: 'Jen kostra', to: bonesOnly },
 ]
-const LEGEND = [['#b0443b', 'sval'], ['#ff7a1a', 'stahuje se'], ['#4a7fd6', 'protahuje se']]
+const LEGEND = [['#83301f', 'sval'], ['#e8741f', 'stahuje se'], ['#4f7ecb', 'protahuje se']]
 const zoomCls = 'flex h-[42px] w-[42px] items-center justify-center rounded-full border border-line bg-white/90 hover:bg-paper disabled:opacity-40'
 const dot = (color: string) => <i className="mr-1 inline-block h-2.5 w-2.5 rounded-full" style={{ background: color }} />
 

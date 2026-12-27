@@ -16,6 +16,8 @@ export type View = 'all' | 'hl' | 'tr' | 'hk' | 'pk'
 const EDGE = '#7b7466'
 /** o kolik stupňů je natočená právě kreslená skupina; o tolik se zpět otočí světlo */
 let turnNow = 0
+/** ztmavení právě kreslených kostí (odvrácené končetiny) */
+let toneNow = 1
 const turned = (deg: number, draw: () => string) => {
   const before = turnNow
   turnNow = deg
@@ -27,7 +29,7 @@ const turned = (deg: number, draw: () => string) => {
 const rot = ([a, b]: number[]) => (Math.atan2(b, a) * 180) / Math.PI
 /** kost nebo chrupavka: plastický obrázek a přes něj tenká ostrá hrana, která zároveň chytá ťuknutí */
 function B(shape: string | string[], look: Look = {}, edge = typeof shape === 'string' && !look.w ? shape : '') {
-  const art = relief(shape, { turn: turnNow, ...look })
+  const art = relief(shape, { turn: turnNow, ...look, tone: (look.tone ?? 1) * toneNow, res: toneNow < 1 ? .65 : 1 })
   if (art) return art + (edge ? `<path d="${edge}" fill="transparent" stroke="#453822" stroke-width=".7" stroke-opacity=".34"/>` : '')
   // bez plátna (mimo prohlížeč) aspoň ploché tvary
   return [shape].flat().map((p) => `<path d="${p}" fill="${look.w ? 'none' : 'url(#pitva-bone)'}" stroke="${EDGE}" stroke-width="${look.w ?? 1.2}" stroke-linejoin="round"/>`).join('')
@@ -35,7 +37,7 @@ function B(shape: string | string[], look: Look = {}, edge = typeof shape === 's
 const line = (path: string, col = '#948b77', w = 1.1, op = .85, dx = 0, dy = 0) => `<path d="${path}"${dx || dy ? ` transform="translate(${dx} ${dy})"` : ''} fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" opacity="${op}"/>`
 /** oblá tyčka, která se smí ohýbat (žebro, vaz): stín, tmavý okraj a světlejší proužky posunuté ke světlu */
 const rod = (path: string, w: number, [edge, mid, light, shine]: string[]) =>
-  line(path, '#040b1c', w, .34, 1.6, 2.6) + line(path, edge, w, 1) + line(path, mid, w * .74, 1, -.35, -.45)
+  line(path, '#1e1813', w, .26, 1.6, 2.6) + line(path, edge, w, 1) + line(path, mid, w * .74, 1, -.35, -.45)
   + line(path, light, w * .44, 1, -.75, -.9) + line(path, shine, w * .14, .9, -1.05, -1.25)
 const BONE_ROD = ['#948569', '#c9bda0', '#ebe4d1', '#fffdf5']
 const CART_ROD = ['#5b7384', '#8fa7b6', '#bccdd6', '#ecf4f7']
@@ -124,7 +126,7 @@ function ribcage(a: Angles) {
     return tr({ b: 'x', x: fx, y: fy, w: null }, a)
   }))
   // protější žebra jsou vzadu ve stínu
-  let h = `<g opacity=".55" transform="translate(13 -4)">${RIBS.map((r) => line(at(r), '#64748a', 5.4, 1) + line(at(r), '#aab4c0', 2.4, 1, -.6, -.8)).join('')}</g>`
+  let h = `<g opacity=".55" transform="translate(13 -4)">${RIBS.map((r) => line(at(r), '#6d6a62', 5.4, 1) + line(at(r), '#bdb8aa', 2.4, 1, -.6, -.8)).join('')}</g>`
   h += rod(at(ARCH), 7.2, CART_ROD)
   RIB_END.forEach(([jx, jy, cx, cy], i) => {
     h += rod(at([[jx, jy], [(jx + cx) / 2 - 3, (jy + cy) / 2 + 3], [cx, cy]]), 6.8, CART_ROD)
@@ -481,16 +483,18 @@ function farLimbs(a: Angles) {
   const rest = { ...REST, back: a.back }
   const fore: Angles = { ...rest, scap: -10, elb: -16, carp: 30 }, hind: Angles = { ...rest, hip: 35, stifle: -14, hock: 6 }
   // lopatka protější nohy je schovaná za hrudníkem, kreslí se jen od ramene dolů
+  toneNow = .7
   const front = foreLimb(fore, false, false), leg = hindLeg(hind, false)
-  return `<g opacity=".62">${g('translate(-3 -13)', front)}${g('translate(-8 13)', leg.thigh + leg.shank)}</g>`
+  toneNow = 1
+  return `<g opacity=".88">${g('translate(-3 -13)', front)}${g('translate(-8 13)', leg.thigh + leg.shank)}</g>`
 }
 
 /** jako v předloze: kosti u země zvolna mizí v pozadí */
 const FOG: Layer = {
   key: 'fog',
   z: 12,
-  html: `<defs><linearGradient id="pitva-fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d3452" stop-opacity="0"/><stop offset="1" stop-color="#0c1c37" stop-opacity=".3"/></linearGradient></defs>`
-    + `<rect x="-5000" y="450" width="10000" height="320" fill="url(#pitva-fog)" pointer-events="none"/>`,
+  html: `<defs><linearGradient id="pitva-fog" gradientUnits="userSpaceOnUse" x1="0" y1="450" x2="0" y2="1000"><stop offset="0" stop-color="#959da2" stop-opacity="0"/><stop offset=".55" stop-color="#959da2" stop-opacity=".26"/><stop offset="1" stop-color="#959da2" stop-opacity="0"/></linearGradient></defs>`
+    + `<rect x="-5000" y="450" width="10000" height="550" fill="url(#pitva-fog)" pointer-events="none"/>`,
 }
 
 /** měkké stíny pod tlapami, ať pes stojí na zemi: střed, šířka a síla */
@@ -500,12 +504,12 @@ const SOLES = {
 }
 const floor = (view: View, medial: boolean) => {
   const spots = view === 'all' ? [...SOLES.fore, ...SOLES.hind] : view === 'hk' ? SOLES.fore.slice(0, 1) : view === 'pk' ? SOLES.hind.slice(0, 1) : []
-  return medial && view !== 'hk' && view !== 'pk' || !spots.length ? '' : '<defs><radialGradient id="pitva-floor"><stop offset="0" stop-color="#030916" stop-opacity=".62"/><stop offset=".55" stop-color="#030916" stop-opacity=".3"/><stop offset="1" stop-color="#030916" stop-opacity="0"/></radialGradient></defs>'
+  return medial && view !== 'hk' && view !== 'pk' || !spots.length ? '' : '<defs><radialGradient id="pitva-floor"><stop offset="0" stop-color="#1b2023" stop-opacity=".46"/><stop offset=".55" stop-color="#1b2023" stop-opacity=".2"/><stop offset="1" stop-color="#1b2023" stop-opacity="0"/></radialGradient></defs>'
     + spots.map(([x, y, rx, k]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${rx * .15}" fill="url(#pitva-floor)" opacity="${k}" pointer-events="none"/>`).join('')
 }
 
-/** tmavé pozadí, na kterém vyniknou světlé kosti */
-const BACKDROP = `<defs><linearGradient id="pitva-bg" gradientUnits="userSpaceOnUse" x1="0" y1="-180" x2="0" y2="740"><stop offset="0" stop-color="#43607a"/><stop offset=".45" stop-color="#2b4561"/><stop offset="1" stop-color="#0e1f3b"/></linearGradient></defs>`
+/** světlé šedé pozadí jako v ateliéru: nejsvětlejší za psem, ke krajům tmavne */
+const BACKDROP = `<defs><radialGradient id="pitva-bg" gradientUnits="userSpaceOnUse" cx="-70" cy="290" r="820"><stop offset="0" stop-color="#c6cdd2"/><stop offset=".55" stop-color="#aab2b7"/><stop offset="1" stop-color="#7e868a"/></radialGradient></defs>`
   + `<rect x="-5000" y="-5000" width="10000" height="10000" fill="url(#pitva-bg)"/>`
 
 // ---------- obrys psa ----------
@@ -530,8 +534,8 @@ export function skeleton(a: Angles, view: View, medial: boolean): Layer[] {
     z: -20,
     html: `<defs><linearGradient id="pitva-bone" x1="0" y1="0" x2="1" y2=".55"><stop offset="0" stop-color="#cdc5b2"/><stop offset=".3" stop-color="#fffcf4"/><stop offset=".66" stop-color="#ece6d6"/><stop offset="1" stop-color="#aba38f"/></linearGradient>`
       // perleťový lesk povázek
-      + `<linearGradient id="pitva-fascia" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#fbf8ef"/><stop offset=".35" stop-color="#e9e3d3"/><stop offset=".6" stop-color="#f6f2e6"/><stop offset="1" stop-color="#c9bfa8"/></linearGradient></defs>`
-      + `<path class="skin" d="${d(curve(outline.concat([outline[0]])))}Z" fill="#cfe0f2" fill-opacity="${medial ? .07 : 0}" stroke="#b4cbe4" stroke-opacity="${medial ? .34 : 0}" stroke-width="1.5"/>`,
+      + `<linearGradient id="pitva-fascia" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#d9c7a7"/><stop offset=".35" stop-color="#c2a985"/><stop offset=".6" stop-color="#d2bc99"/><stop offset="1" stop-color="#a48d6c"/></linearGradient></defs>`
+      + `<path class="skin" d="${d(curve(outline.concat([outline[0]])))}Z" fill="#ffffff" fill-opacity="${medial ? .14 : 0}" stroke="#56616a" stroke-opacity="${medial ? .4 : 0}" stroke-width="1.5"/>`,
   }
   const backdrop: Layer = { key: 'bg', z: -30, html: BACKDROP + floor(view, medial) }
   if (medial) {

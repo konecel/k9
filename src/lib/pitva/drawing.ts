@@ -139,14 +139,13 @@ export function shape(m: Muscle, a: Angles, boost: number) {
   // plochá šlacha (tf) začíná už pod koncem bříška, ať na ni plynule navazuje
   const cords=T.map((t,i)=>i?cord(t,w1,w1):cord([...(m.tf?[C[N-7]]:[]),C[N-1],...t],Math.max(w1,Math.min(w0,wide(N-(m.tf?7:2))+2)),w1,m.tf));
   if(to.length)cords.push(cord([C[0],...to.slice().reverse()],5,3));
-  return{c:C[h],ratio,outline,line:d(C),light:light.join(''),dark:dark.join(''),cords,
+  return{c:C[h],ratio,outline,pts:[...X,...Y],line:d(C),light:light.join(''),dark:dark.join(''),cords,
     // sp: jak daleko a jak široce vybíhá šlacha do bříška (1 = třetina)
     spear:m.sp?cord([1,6*m.sp+1,12*m.sp+1].map((i)=>C[N-Math.min(N,Math.round(i))]),Math.min(w0*.5*m.sp,wide(N-6)*.6),0,m.sp>1?200:30):'',
     apo:m.apo.length?d(curve(posed(m.apo,a).concat([tr(m.apo[0],a)])))+'Z':'',
     sep:m.sep.length?d(curve(posed(m.sep,a))):'',
     pale:m.pale.map(t=>d(curve(posed(t,a).concat([tr(t[0],a)])))+'Z').join(''),
-    af:m.af.map(t=>d(curve(posed(t,a)))).join(''),
-    g:[...X[h],...Y[h]].map(v=>v.toFixed(1))}}
+    af:m.af.map(t=>d(curve(posed(t,a)))).join('')}}
 
 /** obrys míst začátku a úponu při daných úhlech: drží se svých kostí */
 export function spotPath(s: Spot, a: Angles) {

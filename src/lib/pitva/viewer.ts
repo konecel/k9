@@ -1,4 +1,5 @@
 // Ovládání kresby: vykreslení do <svg>, popisek, ťuknutí a tažení prstem, animace stahu.
+import { surface, type Tip } from './relief'
 import { MUSCLES, shape, spotPath, type Muscle } from './drawing'
 import { REST, type Angles, type Joint, type XY } from './rig'
 import { skeleton, type Layer } from './skeleton'
@@ -49,13 +50,74 @@ type Gesture =
 /** barva začátku a úponu */
 export const SPOT = { o: '#e03131', i: '#5f3dc4' }
 
-/** barvy: [okraj, světlý pruh, střed, stín] */
-const PAL = {
-  1: ['#8d2a22', '#cd6254', '#ad443a', '#75201b'],
-  2: ['#82261f', '#bd584d', '#9f3d35', '#6b1d19'],
-  3: ['#77231f', '#ac4f48', '#903633', '#621a18'],
-  sel: ['#c6530f', '#ffab5c', '#f57b20', '#a94206'],
-  str: ['#3f74c9', '#aecbfa', '#6c9cee', '#3663ad'],
+/** barva svalu podle vrstvy, vybraného a protahovaného; objem a vlákna na ni kreslí povrch z relief.ts */
+const PAL = { 1: '#83301f', 2: '#76291c', 3: '#692318', sel: '#e8741f', str: '#4f7ecb' }
+
+/** matice, která klidové body obrysu přenese co nejblíž na současné (povrch se tak natáhne se svalem) */
+function stretch(from: XY[], to: XY[]) {
+  const n = from.length
+  let px = 0, py = 0, qx = 0, qy = 0
+  for (let i = 0; i < n; i++) {
+    px += from[i][0]
+    py += from[i][1]
+    qx += to[i][0]
+    qy += to[i][1]
+  }
+  px /= n
+  py /= n
+  qx /= n
+  qy /= n
+  let xx = 0, xy = 0, yy = 0, ux = 0, uy = 0, vx = 0, vy = 0
+  for (let i = 0; i < n; i++) {
+    const x = from[i][0] - px, y = from[i][1] - py, u = to[i][0] - qx, v = to[i][1] - qy
+    xx += x * x
+    xy += x * y
+    yy += y * y
+    ux += u * x
+    uy += u * y
+    vx += v * x
+    vy += v * y
+  }
+  const det = xx * yy - xy * xy
+  const [a, c, b, d] = det > 1e-6 ? [(ux * yy - uy * xy) / det, (uy * xx - ux * xy) / det, (vx * yy - vy * xy) / det, (vy * xx - vx * xy) / det] : [1, 0, 0, 1]
+  const tx = qx - a * px - c * py, ty = qy - b * px - d * py
+  // Kde se sval vyklene víc, než umí matice, roztáhne se povrch ještě napříč, ať tmavý okraj oblého
+  // tvaru neskončí uvnitř. Body jsou dvě řady po stranách svalu od začátku k úponu.
+  const half = n / 2, skip = Math.round(half / 6)
+  const ax = to[half - 1][0] + to[n - 1][0] - to[0][0] - to[half][0], ay = to[half - 1][1] + to[n - 1][1] - to[0][1] - to[half][1]
+  const len = Math.hypot(ax, ay) || 1, nx = -ay / len, ny = ax / len
+  const span: number[][] = []
+  let wider = 1
+  for (let i = skip; i < half - skip; i++) {
+    const [now0, now1] = [to[i], to[half + i]].map(([x, y]) => nx * x + ny * y).sort((l, r) => l - r)
+    const [old0, old1] = [from[i], from[half + i]].map(([x, y]) => nx * (a * x + c * y + tx) + ny * (b * x + d * y + ty)).sort((l, r) => l - r)
+    wider = Math.max(wider, (now1 - now0 + 1) / (old1 - old0 + 1))
+    span.push([old0, old1, now0, now1])
+  }
+  wider = Math.min(wider, 1.3)
+  const shift = span.length ? (Math.max(...span.map(([, o1, , n1]) => n1 - wider * o1)) + Math.min(...span.map(([o0, , n0]) => n0 - wider * o0))) / 2 : 0
+  const k = wider - 1, xx1 = 1 + k * nx * nx, xy1 = k * nx * ny, yy1 = 1 + k * ny * ny
+  const num = (v: number, places: number) => +v.toFixed(places)
+  return `matrix(${[xx1 * a + xy1 * b, xy1 * a + yy1 * b, xx1 * c + xy1 * d, xy1 * c + yy1 * d].map((v) => num(v, 4)).join(' ')} ${num(xx1 * tx + xy1 * ty + shift * nx, 2)} ${num(xy1 * tx + yy1 * ty + shift * ny, 2)})`
+}
+
+/** povrch každého tvaru svalu: počítá se jednou z klidové polohy */
+const skins = new WeakMap<Muscle, { id: string | null; pts: XY[] }>()
+function skinOf(m: Muscle) {
+  let skin = skins.get(m)
+  if (skin) return skin
+  const q = shape(m, REST, 0), n = q.pts.length / 2
+  const mid = Array.from({ length: n }, (_, i): XY => [(q.pts[i][0] + q.pts[n + i][0]) / 2, (q.pts[i][1] + q.pts[n + i][1]) / 2])
+  const length = mid.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - mid[i][0], p[1] - mid[i][1]), 0)
+  // do béžové přechází jen konec, na kterém má sval v podkladech šlachu
+  const tip = (end: number, inner: number): Tip => {
+    const [x, y] = mid[end], dx = mid[inner][0] - x, dy = mid[inner][1] - y, far = Math.hypot(dx, dy) || 1
+    return { x, y, dx: dx / far, dy: dy / far, len: Math.min(46, length * .24) }
+  }
+  const tips = [...(m.ten.length || m.sp ? [tip(n - 1, n - 8)] : []), ...(m.to.length ? [tip(0, 7)] : [])]
+  skin = { pts: q.pts, id: surface(q.outline, q.light, q.dark, tips) }
+  skins.set(m, skin)
+  return skin
 }
 
 export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }: Callbacks) {
@@ -78,32 +140,26 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
   let tip: [Muscle, XY] | null = null
   const listeners = new AbortController()
 
-  /** jedno bříško: povázka, šlachy, objem, obrys a vlákna */
-  function belly(q: ReturnType<typeof shape>, id: string, c: string[], on: boolean) {
-    // čára po obrysu, ořízlá dovnitř; posunutá stíní nebo nasvěcuje jen jednu stranu
-    const edge = (color: string, width: number, op: number, dx = 0, dy = 0) => `<path d="${q.outline}"${dx || dy ? ` transform="translate(${dx} ${dy})"` : ''} stroke="${color}" stroke-width="${width}" stroke-opacity="${op}"/>`
-    const shade = (dx: number, dy: number, op: number) => `<path d="${q.outline}" transform="translate(${dx} ${dy})" fill="#14030a" opacity="${op}" pointer-events="none"/>`
-    return `<linearGradient id="g-${id}" gradientUnits="userSpaceOnUse" x1="${q.g[0]}" y1="${q.g[1]}" x2="${q.g[2]}" y2="${q.g[3]}"><stop offset="0" stop-color="${c[0]}"/><stop offset=".3" stop-color="${c[1]}"/><stop offset=".62" stop-color="${c[2]}"/><stop offset="1" stop-color="${c[3]}"/></linearGradient>
-        <clipPath id="c-${id}"><path d="${q.outline}"/></clipPath>
-        ${q.apo ? `<path d="${q.apo}" fill="url(#pitva-fascia)" stroke="#b7ab90" stroke-width=".9" stroke-opacity=".35" pointer-events="none"/><path d="${q.af}" fill="none" stroke="#b8a887" stroke-opacity=".7" stroke-width=".9" stroke-linecap="round" pointer-events="none"/>` : ''}
-        ${q.cords.map((t) => `<path d="${t}" fill="#dfe3da" stroke="#7f8f86" stroke-width=".8" stroke-linejoin="round"/><path d="${t}" transform="translate(-.5 -.7)" fill="none" stroke="#fffef8" stroke-width=".7" stroke-opacity=".75" pointer-events="none"/>`).join('')}
-        ${shade(1.2, 1.8, .24)}${shade(3, 5, .12)}
-        <path class="belly" d="${q.outline}" fill="url(#g-${id})" stroke="${on ? '#23201c' : '#4a1210'}" stroke-width="${on ? 1.8 : 0.7}" stroke-opacity="${on ? 1 : .6}" stroke-linejoin="round"${on ? ' vector-effect="non-scaling-stroke"' : ''}/>
+  /** jedno bříško: povázka, šlachy, barva, povrch a obrys */
+  function belly(q: ReturnType<typeof shape>, m: Muscle, id: string, color: string, on: boolean) {
+    const skin = skinOf(m)
+    const shade = (dx: number, dy: number, op: number) => `<path d="${q.outline}" transform="translate(${dx} ${dy})" fill="#14060a" opacity="${op}" pointer-events="none"/>`
+    return `<clipPath id="c-${id}"><path d="${q.outline}"/></clipPath>
+        ${q.apo ? `<path d="${q.apo}" fill="url(#pitva-fascia)" stroke="#8f7a5a" stroke-width=".9" stroke-opacity=".35" pointer-events="none"/><path d="${q.af}" fill="none" stroke="#8f7854" stroke-opacity=".6" stroke-width=".9" stroke-linecap="round" pointer-events="none"/>` : ''}
+        ${q.cords.map((t) => `<path d="${t}" fill="#cbb594" stroke="#76604a" stroke-width=".8" stroke-linejoin="round"/><path d="${t}" transform="translate(-.5 -.7)" fill="none" stroke="#efe1c6" stroke-width=".7" stroke-opacity=".8" pointer-events="none"/>`).join('')}
+        ${shade(1.2, 1.8, .2)}${shade(3, 5, .1)}
+        <path class="belly" d="${q.outline}" fill="${color}" stroke="${on ? '#23201c' : '#230806'}" stroke-width="${on ? 1.8 : 0.6}" stroke-opacity="${on ? 1 : .5}" stroke-linejoin="round"${on ? ' vector-effect="non-scaling-stroke"' : ''}/>
         <g fill="none" clip-path="url(#c-${id})" stroke-linecap="round">
-          ${edge('#2a0405', 14, .12)}${edge('#2a0405', 7, .17)}${edge('#2a0405', 2.6, .2)}
-          ${edge('#1d0208', 9, .2, -3.5, -4.5)}${edge('#ffc9b2', 5, .17, 3, 4)}
-          <path d="${q.light}" stroke="#ffd5c6" stroke-width=".8" stroke-opacity=".34"/>
-          <path d="${q.light}" transform="translate(1.4 1.7)" stroke="#ffd5c6" stroke-width=".4" stroke-opacity=".22"/>
-          <path d="${q.dark}" stroke="#3d0507" stroke-width=".9" stroke-opacity=".38"/>
-          <path d="${q.dark}" transform="translate(-1.5 -1.9)" stroke="#3d0507" stroke-width=".45" stroke-opacity=".3"/>
-          ${q.sep ? `<path d="${q.sep}" stroke="#3d0c0c" stroke-width="1.5" stroke-opacity=".6"/>` : ''}
-          ${q.spear ? `<path d="${q.spear}" fill="#eef3f1" fill-opacity=".62"/>` : ''}
+          ${skin.id ? `<use href="#${skin.id}" transform="${stretch(skin.pts, q.pts)}" pointer-events="none"/>` : ''}
+          <path d="${q.outline}" stroke="#1c0302" stroke-width="2.4" stroke-opacity=".2"/>
+          ${q.sep ? `<path d="${q.sep}" stroke="#2c0806" stroke-width="1.5" stroke-opacity=".6"/>` : ''}
+          ${q.spear ? `<path d="${q.spear}" fill="#d6c2a0" fill-opacity=".6"/>` : ''}
         </g>
         <path d="${q.line}" fill="none" stroke="transparent" stroke-width="14"/>`
   }
 
   /** světlé povázkové plochy: až přes všechna bříška, ať mezi nimi nezůstane šev */
-  const fascia = (d: string) => (d ? `<path d="${d}" fill="url(#pitva-fascia)" fill-opacity=".92" stroke="#e9e2d0" stroke-width="2" stroke-opacity=".3" stroke-linejoin="round" pointer-events="none"/>` : '')
+  const fascia = (d: string) => (d ? `<path d="${d}" fill="url(#pitva-fascia)" fill-opacity=".86" stroke="#bfa985" stroke-width="2" stroke-opacity=".3" stroke-linejoin="round" pointer-events="none"/>` : '')
 
   interface Item { key: string; html: string; z: number; id?: string; faded?: boolean; fit?: boolean; dim?: number }
   const art = document.createElementNS('http://www.w3.org/2000/svg', 'g')
@@ -192,13 +248,13 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
         const key = `${medial}|${boost}|${m.deps.map((j) => a[j]).join()}`
         let cached = shapes.get(id)
         if (cached?.key !== key) shapes.set(id, (cached = { key, q: shape(g, a, boost) }))
-        return { id, q: cached.q }
+        return { id, q: cached.q, g }
       })
       const stretched = moving && !on && drawn[0].q.ratio > 1.05
       const lit = on && !marking
       const c = PAL[lit ? 'sel' : stretched && !marking ? 'str' : (depth(m, medial) as 1 | 2 | 3)]
       if (on) anchor = drawn[0].q.c
-      const html = drawn.map((x) => belly(x.q, x.id, c, lit)).join('') + fascia(drawn.map((x) => x.q.pale).join(''))
+      const html = drawn.map((x) => belly(x.q, x.g, x.id, c, lit)).join('') + fascia(drawn.map((x) => x.q.pale).join(''))
       items.push({
         key: m.id, id: m.id, z: zone(m, medial), l: depth(m, medial),
         // svaly ze sousední oblasti, které do ní zasahují, výřez neroztahují
@@ -283,7 +339,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
   function label(m: Muscle, [ax, ay]: XY) {
     const { x: vx, y: vy, w: vw, h: vh } = view
     const k = 1 / view.s, fs = 14 * k
-    svg.insertAdjacentHTML('beforeend', `<g class="lab"><line stroke="#e8eef5" stroke-width="${k}" opacity=".8" pointer-events="none"/><circle cx="${ax}" cy="${ay}" r="${2.5 * k}" fill="#fff" pointer-events="none"/><rect rx="${15 * k}" fill="#fff" fill-opacity=".72" stroke="#cfc6b6" stroke-width="${k}"/><text font-size="${fs}" font-style="italic" fill="#3a352f">${m.lat}</text><text font-size="${fs * 1.25}" fill="#8b8377">×</text></g>`)
+    svg.insertAdjacentHTML('beforeend', `<g class="lab"><line stroke="#2f2b27" stroke-width="${k}" opacity=".6" pointer-events="none"/><circle cx="${ax}" cy="${ay}" r="${3 * k}" fill="#fff" stroke="#2f2b27" stroke-width="${k}" pointer-events="none"/><rect rx="${15 * k}" fill="#fff" fill-opacity=".86" stroke="#8d8578" stroke-width="${k}"/><text font-size="${fs}" font-style="italic" fill="#3a352f">${m.lat}</text><text font-size="${fs * 1.25}" fill="#8b8377">×</text></g>`)
     const [ln, , box, text, cross] = Array.from(svg.lastElementChild!.children) as [SVGLineElement, SVGCircleElement, SVGRectElement, SVGTextElement, SVGTextElement]
     const W = text.getComputedTextLength() + 40 * k, H = 30 * k
     // zrcadlení mění jen x, výška svalu pro umístění popisku zůstává

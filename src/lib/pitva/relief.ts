@@ -19,6 +19,8 @@ export interface Mark {
 export type Material = 'bone' | 'tooth' | 'cart' | 'claw'
 export interface Look {
   mat?: Material
+  /** menší rozlišení pro to, co je v pozadí */
+  res?: number
   /** obrys je čára takto široká, ne vyplněná plocha */
   w?: number
   /** nejvyšší vypuklost; ploché kosti mají málo */
@@ -110,6 +112,27 @@ function cover(W: number, H: number, x: number, y: number, S: number, paths: str
   const data = c.getImageData(0, 0, W, H).data
   const out = new Float32Array(W * H)
   for (let i = 0; i < out.length; i++) out[i] = data[i * 4 + 3] / 255
+  return out
+}
+
+/** vlákna svalu jako jedno pole se znaménkem: světlá kladná, tmavá záporná */
+function strands(W: number, H: number, x: number, y: number, S: number, light: string, dark: string) {
+  pad ??= document.createElement('canvas')
+  pad.width = W
+  pad.height = H
+  const c = pad.getContext('2d', { willReadFrequently: true })!
+  c.setTransform(S, 0, 0, S, -x * S, -y * S)
+  c.lineCap = c.lineJoin = 'round'
+  c.globalCompositeOperation = 'lighter'
+  for (const [d, color, w] of [[light, '#f00', 1.1], [dark, '#0f0', 1.5]] as const) {
+    if (!d) continue
+    c.strokeStyle = color
+    c.lineWidth = w
+    c.stroke(new Path2D(d))
+  }
+  const data = c.getImageData(0, 0, W, H).data
+  const out = new Float32Array(W * H)
+  for (let i = 0; i < out.length; i++) out[i] = ((data[i * 4] - data[i * 4 + 1]) * data[i * 4 + 3]) / 65025
   return out
 }
 
@@ -213,10 +236,17 @@ function noise(x: number, y: number) {
   return top + (low - top) * sv
 }
 
+/** plátno jako PNG; hned potom se uvolní (Safari má na plátna strop paměti) */
+function encode(canvas: HTMLCanvasElement) {
+  const url = canvas.toDataURL('image/png')
+  canvas.width = canvas.height = 0
+  return url
+}
+
 function render(paths: string[], look: Look) {
   const { w, marks = [], holes, mat = 'bone', tone = 1 } = look
   const [x0, y0, x1, y1] = bounds(paths, (w ?? 0) / 2 + 9)
-  const S = scaleFor((x1 - x0) * (y1 - y0))
+  const S = scaleFor((x1 - x0) * (y1 - y0)) * (look.res ?? 1)
   const W = Math.ceil((x1 - x0) * S), H = Math.ceil((y1 - y0) * S), N = W * H
   const mask = cover(W, H, x0, y0, S, paths, w, holes)
   const max = (look.max ?? 10) * S
@@ -261,10 +291,10 @@ function render(paths: string[], look: Look) {
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const i = y * W + x, a = mask[i]
-      const under = x >= sx && y >= sy ? .5 * shadow[((y - sy) >> 1) * hw + ((x - sx) >> 1)] * (1 - a) : 0
+      const under = x >= sx && y >= sy ? .38 * shadow[((y - sy) >> 1) * hw + ((x - sx) >> 1)] * (1 - a) : 0
       const alpha = a * (mat === 'cart' ? .93 : 1) + under
       if (alpha < .004) continue
-      let r = 4, g = 10, b = 24
+      let r = 30, g = 23, b = 19
       if (a > 0) {
         const ux = x0 + x / S, uy = y0 + y / S, fine = noise(ux / 1.1, uy / 1.1)
         let nx = (height[x > 0 ? i - 1 : i] - height[x < W - 1 ? i + 1 : i]) / 2 + (noise(ux / 1.6 + 31, uy / 1.6) - .5) * .18
@@ -279,24 +309,144 @@ function render(paths: string[], look: Look) {
         const light = (.42 + .74 * facing) * crease * (1 - dark[i]) * tone
         const toward = nx * hx + ny * hy + nz * hz
         const spot = toward > .75 ? Math.pow(toward, shine) * (mat === 'tooth' ? 90 : 34) * (1 - dark[i]) : 0
-        // chladný odraz od pozadí na spodních okrajích
+        // odraz od světlého pozadí na spodních okrajích
         const rim = (1 - nz) * (1 - nz) * Math.max(0, nx * .6 + ny * .8) * 92
         const patch = Math.min(1, Math.max(0, (noise(ux / 8, uy / 8) - .45) * 2)) * .4 + (fine > .8 ? .16 : 0)
         const warmth = Math.max(0, 1 - light)
-        r = (base[0] + (warm[0] - base[0]) * patch) * light + spot + rim * .45
-        g = (base[1] + (warm[1] - base[1]) * patch) * light * (1 - warmth * .07) + spot + rim * .7
-        b = (base[2] + (warm[2] - base[2]) * patch) * light * (1 - warmth * .17) + spot * .9 + rim
+        r = (base[0] + (warm[0] - base[0]) * patch) * light + spot + rim * .5
+        g = (base[1] + (warm[1] - base[1]) * patch) * light * (1 - warmth * .07) + spot + rim * .55
+        b = (base[2] + (warm[2] - base[2]) * patch) * light * (1 - warmth * .17) + spot * .9 + rim * .6
       }
       const own = a * (mat === 'cart' ? .93 : 1)
       const j = i * 4
-      px[j] = (r * own + 4 * under) / alpha
-      px[j + 1] = (g * own + 10 * under) / alpha
-      px[j + 2] = (b * own + 24 * under) / alpha
+      px[j] = (r * own + 30 * under) / alpha
+      px[j + 1] = (g * own + 23 * under) / alpha
+      px[j + 2] = (b * own + 19 * under) / alpha
       px[j + 3] = alpha * 255
     }
   }
   ctx.putImageData(img, 0, 0)
-  return { url: out.toDataURL('image/png'), x: x0, y: y0, w: W / S, h: H / S }
+  return { url: encode(out), x: x0, y: y0, w: W / S, h: H / S }
+}
+
+/** konec svalu, který přechází do šlachy: bod, směr do bříška a délka přechodu */
+export interface Tip { x: number; y: number; dx: number; dy: number; len: number }
+
+/** Povrch svalu jako poloprůhledná vrstva, která se položí na jeho barvu: stíny a světla oblého tvaru,
+ *  vlákna po délce a béžový přechod do šlachy. Stejný obrázek tak slouží pro všechny barvy. */
+function renderMuscle(outline: string, light: string, dark: string, tips: Tip[], S: number, box: number[]) {
+  const [x0, y0, x1, y1] = box
+  const W = Math.ceil((x1 - x0) * S), H = Math.ceil((y1 - y0) * S), N = W * H
+  const mask = cover(W, H, x0, y0, S, [outline])
+  const hw = (W + 1) >> 1, hh = (H + 1) >> 1
+  const max = 24 * S
+  // sval je hladký, takže vypuklost stačí spočítat ve čtvrtinové velikosti (proto 32) a dvakrát proložit
+  const qw = (hw + 1) >> 1, qh = (hh + 1) >> 1
+  const height = double(double(inflate(half(half(mask, W, H), hw, hh), qw, qh), hw, hh), W, H)
+  for (let i = 0; i < N; i++) height[i] = mask[i] && height[i] > 0 ? max * Math.tanh(Math.sqrt(32 * height[i]) / max) : 0
+  // světlá vlákna vystupují, tmavá jsou mezi nimi zapuštěná
+  blur(height, W, H, 1, 1)
+  const fibre = blur(strands(W, H, x0, y0, S, light, dark), W, H, S * .55, 2)
+  for (let i = 0; i < N; i++) height[i] += fibre[i] * S * .7 * mask[i]
+  const around = blur(half(height, W, H), hw, hh, S * 2, 2)
+
+  const canvas = document.createElement('canvas')
+  canvas.width = W
+  canvas.height = H
+  const ctx = canvas.getContext('2d')!
+  const img = ctx.createImageData(W, H), px = img.data
+  const lx = -.5, ly = -.66, lz = .56, hl = Math.hypot(lx, ly, lz + 1), hx = lx / hl, hy = ly / hl, hz = (lz + 1) / hl
+  const done = new Uint8Array(N)
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x
+      if (mask[i] < .5) continue
+      const ux = x0 + x / S, uy = y0 + y / S
+      let nx = (height[x > 0 ? i - 1 : i] - height[x < W - 1 ? i + 1 : i]) / 2
+      let ny = (height[y > 0 ? i - W : i] - height[y < H - 1 ? i + W : i]) / 2
+      const len = Math.sqrt(nx * nx + ny * ny + 1)
+      nx /= len
+      ny /= len
+      const facing = Math.max(0, (nx * lx + ny * ly + lz / len + .5) / 1.5)
+      const crease = 1 - Math.min(.3, Math.max(0, (around[(y >> 1) * hw + (x >> 1)] - height[i]) / (S * 7)))
+      const strand = fibre[i]
+      const lit = (.34 + .9 * facing) * crease * (1 + strand * (strand > 0 ? .13 : .2)) * (.95 + noise(ux * .8, uy * .8) * .1) * (.93 + noise(ux / 11, uy / 11) * .14)
+      // šlacha: podíl béžové u konce svalu, s roztřepeným okrajem
+      let tendon = 0
+      for (const t of tips) {
+        const u = ((ux - t.x) * t.dx + (uy - t.y) * t.dy) / t.len + (noise(ux / 8 + 9, uy / 8) - .5) * .26 + strand * .16
+        const v = Math.min(1, Math.max(0, 1 - u))
+        tendon = Math.max(tendon, v * v * (3 - 2 * v) * .82)
+      }
+      // výsledek = barva svalu × keep + add
+      let keep: number, r: number, g: number, b: number
+      if (lit <= 1) {
+        keep = (1 - tendon) * lit
+        r = 196 * tendon * lit + 24 * (1 - lit)
+        g = 164 * tendon * lit + 3 * (1 - lit)
+        b = 128 * tendon * lit + 2 * (1 - lit)
+      } else {
+        const w = (lit - 1) * .5
+        keep = (1 - tendon) * (1 - w)
+        r = 196 * tendon * (1 - w) + 255 * w
+        g = 164 * tendon * (1 - w) + 205 * w
+        b = 128 * tendon * (1 - w) + 185 * w
+      }
+      const toward = nx * hx + ny * hy + hz / len
+      const spot = toward > .8 ? Math.pow(toward, 22) * .16 : 0
+      keep *= 1 - spot
+      const alpha = 1 - keep, j = i * 4
+      done[i] = 1
+      if (alpha < .004) continue
+      // zaokrouhlené na čtyřky: oko to nepozná a obrázek se sbalí mnohem menší
+      px[j] = ((r * (1 - spot) + 255 * spot) / alpha) & 252
+      px[j + 1] = ((g * (1 - spot) + 235 * spot) / alpha) & 252
+      px[j + 2] = ((b * (1 - spot) + 225 * spot) / alpha) & 252
+      px[j + 3] = (alpha * 255 + 2) & 252
+    }
+  }
+  // okraj se po prstencích rozšíří ven průměrem sousedů a stín v něm postupně slábne do čisté barvy,
+  // aby po natažení na nový obrys nikde nic nechybělo ani nešrafovalo (přesný tvar dořízne maska)
+  const beside = [-1, 1, -W, W]
+  const near = (i: number, k: number) => (k === 0 ? i % W > 0 : k === 1 ? i % W < W - 1 : k === 2 ? i >= W : i < N - W)
+  let ring: number[] = []
+  const reach = (i: number, into: number[]) => {
+    for (let k = 0; k < 4; k++) {
+      const n = i + beside[k]
+      if (near(i, k) && !done[n]) {
+        done[n] = 2
+        into.push(n)
+      }
+    }
+  }
+  for (let i = 0; i < N; i++) if (done[i] === 1) reach(i, ring)
+  for (let step = 0; ring.length && step < 16; step++) {
+    const next: number[] = []
+    for (const i of ring) {
+      let n = 0, a = 0, r = 0, g = 0, b = 0
+      for (let k = 0; k < 4; k++) {
+        const from = (i + beside[k]) * 4
+        if (!near(i, k) || done[i + beside[k]] !== 1) continue
+        const alpha = px[from + 3]
+        n++
+        a += alpha
+        r += px[from] * alpha
+        g += px[from + 1] * alpha
+        b += px[from + 2] * alpha
+      }
+      if (a) {
+        px[i * 4] = r / a
+        px[i * 4 + 1] = g / a
+        px[i * 4 + 2] = b / a
+        px[i * 4 + 3] = (a / n) * .9
+      }
+    }
+    for (const i of ring) done[i] = 1
+    for (const i of ring) reach(i, next)
+    ring = next
+  }
+  ctx.putImageData(img, 0, 0)
+  return { url: encode(canvas), x: x0, y: y0, w: W / S, h: H / S }
 }
 
 /** krátký klíč ze zadání tvaru (FNV-1a) */
@@ -315,53 +465,71 @@ function flat(paths: string[], { w, mat = 'bone', tone = 1 }: Look) {
 
 /** fronta výpočtů: po každém kousku práce se stránka nadechne, ať jde pořád ovládat */
 const queue: (() => void)[] = []
+/** svaly jdou přednostně: zakrývají většinu kostí */
+const first: (() => void)[] = []
 let working = false
 function work() {
   const from = performance.now()
-  while (queue.length && performance.now() - from < 30) queue.shift()!()
+  while ((first.length || queue.length) && performance.now() - from < 30) (first.shift() ?? queue.shift()!)()
   // počet zbývajících se hodí testům i ladění
   const svg = store?.closest('svg')
-  if (queue.length) {
-    svg?.setAttribute('data-pending', String(queue.length))
+  if (first.length || queue.length) {
+    svg?.setAttribute('data-pending', String(first.length + queue.length))
     setTimeout(work, 8)
   } else {
     svg?.removeAttribute('data-pending')
     working = false
   }
 }
-function later(job: () => void) {
-  queue.push(job)
-  shelf().closest('svg')!.setAttribute('data-pending', String(queue.length))
+function later(job: () => void, urgent: boolean) {
+  const list = urgent ? first : queue
+  list.push(job)
+  shelf().closest('svg')!.setAttribute('data-pending', String(first.length + queue.length))
   if (working) return
   working = true
   // až po prvním vykreslení stránky
   requestAnimationFrame(() => setTimeout(work))
 }
 
-/** prostorový tvar jako značka SVG; null, když ho tu nelze spočítat (bez prohlížeče nebo plátna) */
-export function relief(shape: string | string[], look: Look = {}): string | null {
-  if (typeof document === 'undefined' || typeof Path2D === 'undefined') return null
-  const paths = typeof shape === 'string' ? [shape] : shape
-  const rounded = { ...look, turn: Math.round((look.turn ?? 0) / 5) * 5 }
-  const spec = JSON.stringify([paths, rounded])
+/** Zařadí výpočet obrázku a hned vrátí jeho id; do té doby je pod ním plochá náhrada. Stejné zadání jen jednou. */
+function stored(spec: string, [x0, y0, x1, y1]: number[], stand: string, make: () => { url: string; x: number; y: number; w: number; h: number }, urgent = false) {
   shelf()
   let id = made.get(spec)
-  if (!id) {
-    id = key(spec)
-    made.set(spec, id)
-    const [x0, y0, x1, y1] = bounds(paths, (look.w ?? 0) / 2 + 9)
-    const holder = shelf().appendChild(document.createElementNS(NS, 'g'))
-    holder.id = id
-    // neviditelný obdélník drží stejný rozsah jako hotový obrázek, takže se výřez po dopočítání nepohne
-    holder.innerHTML = flat(paths, look) + `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="none"/>`
-    later(() => {
-      try {
-        const art = render(paths, rounded)
-        holder.innerHTML = `<image href="${art.url}" x="${art.x}" y="${art.y}" width="${art.w}" height="${art.h}" preserveAspectRatio="none"/>`
-      } catch {
-        // bez obrázku zůstane plochý tvar
-      }
-    })
-  }
+  if (id) return id
+  id = key(spec)
+  made.set(spec, id)
+  const holder = shelf().appendChild(document.createElementNS(NS, 'g'))
+  holder.id = id
+  // neviditelný obdélník drží stejný rozsah jako hotový obrázek, takže se výřez po dopočítání nepohne
+  holder.innerHTML = stand + `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="none"/>`
+  later(() => {
+    try {
+      const art = make()
+      holder.innerHTML = `<image href="${art.url}" x="${art.x}" y="${art.y}" width="${art.w}" height="${art.h}" preserveAspectRatio="none"/>`
+    } catch {
+      // bez obrázku zůstane náhrada
+    }
+  }, urgent)
+  return id
+}
+
+const canDraw = () => typeof document !== 'undefined' && typeof Path2D !== 'undefined'
+
+/** prostorový tvar jako značka SVG; null, když ho tu nelze spočítat (bez prohlížeče nebo plátna) */
+export function relief(shape: string | string[], look: Look = {}): string | null {
+  if (!canDraw()) return null
+  const paths = typeof shape === 'string' ? [shape] : shape
+  const rounded = { ...look, turn: Math.round((look.turn ?? 0) / 5) * 5 }
+  const id = stored(JSON.stringify([paths, rounded]), bounds(paths, (look.w ?? 0) / 2 + 9), flat(paths, look), () => render(paths, rounded))
   return `<use href="#${id}" pointer-events="none"/>`
+}
+
+/** povrch svalu s klidovým obrysem a vlákny (světlými a tmavými); vrací id obrázku */
+export function surface(outline: string, light: string, dark: string, tips: Tip[]): string | null {
+  if (!canDraw()) return null
+  const box = bounds([outline], 8)
+  const S = (box[2] - box[0]) * (box[3] - box[1]) < 2500 ? 2.6 : 1.8
+  const strokes = (d: string, color: string, w: number, op: number) => (d ? `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-opacity="${op}" stroke-linecap="round"/>` : '')
+  return stored(JSON.stringify([outline, light, dark, tips]), box, strokes(light, '#ffd5c6', .8, .3) + strokes(dark, '#3d0507', .9, .35),
+    () => renderMuscle(outline, light, dark, tips, S, box), true)
 }
