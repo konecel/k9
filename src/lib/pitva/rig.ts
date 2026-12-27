@@ -43,10 +43,11 @@ export const joints = (pts: Pt[]): Joint[] => [
 // pomocné souřadnice podél kostí pánevní končetiny: F stehno, T bérec, M nárt; u = 0..1 od horního kloubu, h = posun dozadu
 const FR: Record<string, [Seg, number, number, number, number, number, number]> = {F:['f',298,178,-50,184,.965,.262],T:['t',248,362,118,160,.805,-.594],M:['m',366,522,-13,134,.995,.097]};
 /** "h-250,300" nebo "t340,374~.4" (bod sleduje bérec jen ze 40 %, zbytek drží se stehnem);
- *  souřadnice jsou v původní kresbě, do postoje podle předlohy je převede fit() */
-export function P(s: string): Pt {const[xy,w]=s.slice(1).split('~'),[x,y]=xy.split(',').map(Number),r=FR[s[0]],o=w===undefined?null:+w;
-  const[b,px,py]:[Seg,number,number]=r?[r[0],r[1]+r[3]*x+r[5]*y,r[2]+r[4]*x+r[6]*y]:[s[0] as Seg,x,y];const[fx,fy]=fit(b,px,py);
-  return{b,x:fx,y:fy,w:o,ox:px,oy:py}}
+ *  souřadnice jsou v původní kresbě, do postoje podle předlohy je převede fit().
+ *  "=t400,480" je naopak bod zadaný rovnou v tom postoji (svaly kreslené přímo nad dnešní kostru) */
+export function P(s: string): Pt {const posed=s[0]==='=',t=posed?s.slice(1):s,[xy,w]=t.slice(1).split('~'),[x,y]=xy.split(',').map(Number),r=FR[t[0]],o=w===undefined?null:+w;
+  const[b,px,py]:[Seg,number,number]=r?[r[0],r[1]+r[3]*x+r[5]*y,r[2]+r[4]*x+r[6]*y]:[t[0] as Seg,x,y];const[fx,fy]=posed?[px,py]:fit(b,px,py);
+  return{b,x:fx,y:fy,w:o,ox:posed?fx:px,oy:posed?fy:py}}
 export const L = (s?: string): Pt[] => (s ? s.split(' ').map(P) : [])
 
 export function rot([x,y]: XY, [cx,cy]: XY, d: number): XY {if(!d)return[x,y];const r=d*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return[cx+(x-cx)*c-(y-cy)*s,cy+(x-cx)*s+(y-cy)*c]}
@@ -124,7 +125,7 @@ export function tr(p: Pt, a: Angles): XY {
   // o: kde by bod byl, kdyby celý šel s kostí, od které sval začíná; (dx, dy): o kolik se vůči ní posunul úpon
   const o = move(p.O!, p.x, p.y, a), still = move(p.O!, p.I!.x, p.I!.y, a), dx = i[0] - still[0], dy = i[1] - still[1]
   if (p.b === p.O) return [o[0] + t * dx, o[1] + t * dy]
-  const n = Math.min(1, Math.max(0, (t - .6) / .4)), m = p.lin ? 0 : n * n * (3 - 2 * n)
+  const n = Math.min(1, Math.max(0, (t - .6) / .4)), m = (1 - (p.lin ?? 0)) * n * n * (3 - 2 * n)
   return [o[0] + t * ((1 - m) * dx + m * (q[0] - o[0])), o[1] + t * ((1 - m) * dy + m * (q[1] - o[1]))]
 }
 

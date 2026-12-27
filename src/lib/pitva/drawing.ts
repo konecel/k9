@@ -89,6 +89,8 @@ for (const m of SHAPES) {
     p.O = m.a[0].b
     p.lin = m.lin
   }
+  // šlachy se drží svých kostí, i když se bříško natahuje rovnoměrně
+  for (const p of m.ten.flat()) p.lin = undefined
 }
 for (const m of MUSCLES) m.deps = joints([m, ...(m.inner ? [m.inner] : []), ...m.also].flatMap(points))
 

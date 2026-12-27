@@ -140,13 +140,14 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
   let tip: [Muscle, XY] | null = null
   const listeners = new AbortController()
 
-  /** jedno bříško: povázka, šlachy, barva, povrch a obrys */
+  /** jedno bříško: povázka, šlachy, barva, povrch a obrys.
+   *  Hlavní šlacha se kreslí až přes své odbočky k prstům, ať u rozvětvení nejsou vidět jejich začátky. */
   function belly(q: ReturnType<typeof shape>, m: Muscle, id: string, color: string, on: boolean) {
     const skin = skinOf(m)
     const shade = (dx: number, dy: number, op: number) => `<path d="${q.outline}" transform="translate(${dx} ${dy})" fill="#14060a" opacity="${op}" pointer-events="none"/>`
     return `<clipPath id="c-${id}"><path d="${q.outline}"/></clipPath>
         ${q.apo ? `<path d="${q.apo}" fill="url(#pitva-fascia)" stroke="#8f7a5a" stroke-width=".9" stroke-opacity=".35" pointer-events="none"/><path d="${q.af}" fill="none" stroke="#8f7854" stroke-opacity=".6" stroke-width=".9" stroke-linecap="round" pointer-events="none"/>` : ''}
-        ${q.cords.map((t) => `<path d="${t}" fill="#cbb594" stroke="#76604a" stroke-width=".8" stroke-linejoin="round"/><path d="${t}" transform="translate(-.5 -.7)" fill="none" stroke="#efe1c6" stroke-width=".7" stroke-opacity=".8" pointer-events="none"/>`).join('')}
+        ${[...q.cords].reverse().map((t) => `<path d="${t}" fill="#cbb594" stroke="#76604a" stroke-width=".8" stroke-linejoin="round"/><path d="${t}" transform="translate(-.5 -.7)" fill="none" stroke="#efe1c6" stroke-width=".7" stroke-opacity=".8" pointer-events="none"/>`).join('')}
         ${shade(1.2, 1.8, .2)}${shade(3, 5, .1)}
         <path class="belly" d="${q.outline}" fill="${color}" stroke="${on ? '#23201c' : '#230806'}" stroke-width="${on ? 1.8 : 0.6}" stroke-opacity="${on ? 1 : .5}" stroke-linejoin="round"${on ? ' vector-effect="non-scaling-stroke"' : ''}/>
         <g fill="none" clip-path="url(#c-${id})" stroke-linecap="round">
