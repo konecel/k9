@@ -9,7 +9,7 @@ const LIST: MuscleSource[] = [
  also:[{a:'x-338,222 s-290,178 s-230,124 s-200,108',b:'x-150,268 s-150,192 s-150,142 s-156,120',oc:'x-168,284 x-184,270 x-204,284 x-220,268 x-240,278 x-256,260 x-275,268 x-290,248 x-312,246 x-324,228'}],
  z:'příčné výběžky krčních obratlů a prvních sedm až osm žeber',u:'pilovitá plocha (facies serrata) na vnitřní straně lopatky',f:'Hlavní závěs trupu mezi předníma nohama. Tlumí náraz při doskoku a pohybuje lopatkou.'},
 {id:'rhomb',lat:'m. rhomboideus',l:2,under:true,act:{scap:-9},swell:1,bk:.5,
- a:'n-428,48 n-384,68 s-314,82 s-252,102',b:'n-418,72 n-374,100 s-296,126 s-232,118',oc:'n-434,62',
+ a:'n-428,48 n-384,68 s-308,82 s-238,100',b:'n-418,72 n-374,100 s-288,124 s-216,116',oc:'n-434,62',
  also:{a:'x-286,66 s-246,84 s-204,104',b:'x-196,74 s-178,102 s-160,124',oc:'x-240,64'},
  z:'týl, střední čára krku a trny prvních hrudních obratlů',u:'horní okraj a chrupavka lopatky',f:'Zvedá lopatku, přidržuje ji k trupu a podle části ji táhne dopředu nebo dozadu.'},
 {id:'pprof',lat:'m. pectoralis profundus',l:1,under:true,act:{scap:-15,sho:-8},swell:1,bk:.4,

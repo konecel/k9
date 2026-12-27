@@ -14,11 +14,11 @@ export const MAX_ZOOM = 6
 interface Box { x: number; y: number; w: number; h: number }
 /** výřez každé oblasti v klidu; při přiblížení se měří od něj */
 const BOXES: Record<View, Box> = {
-  all: { x: -738, y: -112, w: 1232, h: 838 },
-  hl: { x: -736, y: -112, w: 470, h: 480 },
+  all: { x: -712, y: -164, w: 1258, h: 896 },
+  hl: { x: -718, y: -164, w: 462, h: 512 },
   tr: { x: -370, y: 40, w: 868, h: 420 },
   hk: { x: -505, y: -40, w: 600, h: 766 },
-  pk: { x: 62, y: 46, w: 434, h: 674 },
+  pk: { x: 62, y: 46, w: 470, h: 674 },
 }
 /** pohled zevnitř ukazuje jen samotnou končetinu */
 const INSIDE: Partial<Record<View, Box>> = { hk: { x: -350, y: 62, w: 290, h: 664 }, pk: BOXES.pk }
@@ -55,7 +55,7 @@ const PAL = {
   2: ['#82261f', '#bd584d', '#9f3d35', '#6b1d19'],
   3: ['#77231f', '#ac4f48', '#903633', '#621a18'],
   sel: ['#c6530f', '#ffab5c', '#f57b20', '#a94206'],
-  str: ['#2b579f', '#8ab2f0', '#4b80d7', '#284f8f'],
+  str: ['#3f74c9', '#aecbfa', '#6c9cee', '#3663ad'],
 }
 
 export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }: Callbacks) {
@@ -250,7 +250,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
   function label(m: Muscle, [ax, ay]: XY) {
     const { x: vx, y: vy, w: vw, h: vh } = view
     const k = 1 / view.s, fs = 14 * k
-    svg.insertAdjacentHTML('beforeend', `<g class="lab"><line stroke="#8b8377" stroke-width="${k}" opacity=".6" pointer-events="none"/><circle cx="${ax}" cy="${ay}" r="${2.5 * k}" fill="#3a352f" opacity=".6" pointer-events="none"/><rect rx="${15 * k}" fill="#fff" fill-opacity=".72" stroke="#cfc6b6" stroke-width="${k}"/><text font-size="${fs}" font-style="italic" fill="#3a352f">${m.lat}</text><text font-size="${fs * 1.25}" fill="#8b8377">×</text></g>`)
+    svg.insertAdjacentHTML('beforeend', `<g class="lab"><line stroke="#e8eef5" stroke-width="${k}" opacity=".8" pointer-events="none"/><circle cx="${ax}" cy="${ay}" r="${2.5 * k}" fill="#fff" pointer-events="none"/><rect rx="${15 * k}" fill="#fff" fill-opacity=".72" stroke="#cfc6b6" stroke-width="${k}"/><text font-size="${fs}" font-style="italic" fill="#3a352f">${m.lat}</text><text font-size="${fs * 1.25}" fill="#8b8377">×</text></g>`)
     const [ln, , box, text, cross] = Array.from(svg.lastElementChild!.children) as [SVGLineElement, SVGCircleElement, SVGRectElement, SVGTextElement, SVGTextElement]
     const W = text.getComputedTextLength() + 40 * k, H = 30 * k
     // zrcadlení mění jen x, výška svalu pro umístění popisku zůstává

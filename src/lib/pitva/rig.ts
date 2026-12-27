@@ -25,6 +25,21 @@ export const J = {
   back: [-40, 128], tail: [310, 138],
 } satisfies Record<string, XY>
 
+/** klidové držení: hlava nesená výš (krk zdvižený) a o to sklopená, ať zůstane skoro rovně */
+export const STANCE = { neck: 12, poll: -14 }
+
+/** klenutá mozkovna se zlomem nad nosem: kam se zvedne bod hlavy nad lícním obloukem.
+ *  Platí pro kost, svaly i obrys, aby na sebe seděly. */
+const dome = (x: number, y: number) => y - 30 * smooth((x + 712) / 150) * Math.min(1, Math.max(0, (40 - y) / 58))
+
+/** srovnaný krk: obratle a svaly pod nimi uprostřed posunuté ke hřbetu, hřbetní obrys zůstává */
+export function lift(x: number, y: number): XY {
+  const ax = J.poll[0] - J.neck[0], ay = J.poll[1] - J.neck[1], L = Math.hypot(ax, ay), dx = x - J.neck[0], dy = y - J.neck[1]
+  const u = (dx * ax + dy * ay) / (L * L), above = (dy * ax - dx * ay) / L
+  const s = u > 0 && u < 1 ? 26 * Math.sin(Math.PI * u) * (1 - smooth(above / 50)) / L : 0
+  return [x - s * ay, y + s * ax]
+}
+
 /** s čím drží zbytek bodu, který svou kost sleduje jen zčásti ("~0.4") */
 const UP: Partial<Record<Seg, Seg>> = { f: 'p', k: 'f', t: 'f', m: 't', q: 'p', s: 'x', h: 's', r: 'h', c: 'r', n: 'x', d: 'n', j: 'd', y: 'x' }
 
@@ -43,7 +58,8 @@ const FR: Record<string, [Seg, number, number, number, number, number, number]> 
 /** "h-250,300" nebo "t340,374~.4" (bod sleduje bérec jen ze 40 %, zbytek drží se stehnem) */
 export function P(s: string): Pt {const[xy,w]=s.slice(1).split('~'),[x,y]=xy.split(',').map(Number),r=FR[s[0]],o=w===undefined?null:+w;
   if(r){const[b,x0,y0,dx,dy,nx,ny]=r;return{b,x:x0+dx*x+nx*y,y:y0+dy*x+ny*y,w:o}}
-  return{b:s[0] as Seg,x,y,w:o}}
+  if(s[0]==='n'){const[nx,ny]=lift(x,y);return{b:'n',x:nx,y:ny,w:o}}
+  return{b:s[0] as Seg,x,y:s[0]==='d'?dome(x,y):y,w:o}}
 export const L = (s?: string): Pt[] => (s ? s.split(' ').map(P) : [])
 
 export function rot([x,y]: XY, [cx,cy]: XY, d: number): XY {if(!d)return[x,y];const r=d*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return[cx+(x-cx)*c-(y-cy)*s,cy+(x-cx)*s+(y-cy)*c]}
@@ -102,11 +118,11 @@ export function move(b: Seg, x: number, y: number, a: Angles): XY {
       if (b !== 's') q = rot(q, J.sho, a.sho)
       return rot(q, J.scap, a.scap)
     case 'n':
-      return rot(q, J.neck, a.neck * neckShare(x, y))
+      return rot(q, J.neck, (a.neck + STANCE.neck) * neckShare(x, y))
     case 'd':
-      return rot(rot(q, J.poll, a.poll), J.neck, a.neck)
+      return rot(rot(q, J.poll, a.poll + STANCE.poll), J.neck, a.neck + STANCE.neck)
     case 'j':
-      return rot(rot(rot(q, J.jaw, a.jaw), J.poll, a.poll), J.neck, a.neck)
+      return rot(rot(rot(q, J.jaw, a.jaw), J.poll, a.poll + STANCE.poll), J.neck, a.neck + STANCE.neck)
   }
 }
 
