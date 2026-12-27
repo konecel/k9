@@ -356,7 +356,7 @@ function newDay() {
 }
 function stash() { state.places[state.place] = { pimples: state.pimples, scars: state.scars, day: state.day, boss: state.boss }; }
 function cleanScreen() {
-  sctx.clearRect(0, 0, W, H); drops = []; lens = []; state.irr = 0; release(); strip = null; state.scabHint = false; smears = [];
+  sctx.clearRect(0, 0, W, H); drops = []; lens = []; state.irr = 0; release(); strip = null; state.scabHint = false; smears = []; holes = [];
   $('nextFloat').hidden = true; $('done').hidden = true;
 }
 function goPlace(name, fresh) {
@@ -553,35 +553,120 @@ function tweezerEnd(whole) {
 }
 
 /* ---------- náplast ---------- */
-const stripW = () => R * 6, stripH = () => R * 3.2;
-const inStrip = (x, y) => strip && Math.abs(x - strip.x) < stripW() / 2 && Math.abs(y - strip.y) < stripH() / 2;
-function stripStart(f) {
-  if (!strip) { strip = { x: f.x, y: f.y, set: 0, peel: 0 }; squelch(.2); vib(30); return toast('Nalepeno. Počkej, až zaschne…'); }
-  if (strip.set < 1) return toast('Ještě schne…', 900);
-  if (!inStrip(f.x, f.y)) return toast('Chytni náplast a strhni ji', 1400);
-  grab = { kind: 'strip', sx: f.x, sy: f.y, x: f.x, y: f.y, base: strip.peel, buzz: 0, t: performance.now() };
-}
-function stripPulled(amount) {
-  const before = strip.peel;
-  strip.peel = clamp(amount, strip.peel, 1);
-  if (Math.floor(strip.peel * 14) > Math.floor(before * 14)) { crunch(.3); vib(18); }
-  if (strip.peel >= 1) stripDone();
-}
-function stripDone() {
-  const plugs = [];
-  let caught = 0;
+const stripW = () => Math.min(R * 7, W * .66), stripH = () => R * 3.8;
+const inStrip = (x, y, pad = 0) => strip && Math.abs(x - strip.x) < stripW() / 2 + pad && Math.abs(y - strip.y) < stripH() / 2 + pad;
+let holes = []; // prázdné póry po stržené náplasti
+// co všechno se pod náplastí přilepí (lx, ly = poloha uvnitř náplasti 0..1)
+function makePlugs() {
+  const w = stripW(), h = stripH(), plugs = [];
   for (const p of state.pimples) {
     if (p.popped || !inStrip(px(p), py(p)) || (p.type !== 'black' && p.type !== 'white')) continue;
-    p.popped = true; p.age = 0; p.p = 0; p.scar = .25; p.rest = null; caught++;
-    state.score += TYPES[p.type].pts; dropOut(p, p.worm, 'had'); p.out.pop(); // zůstane na náplasti, ne na kůži
-    plugs.push({ x: (px(p) - strip.x) / stripW() + .5, y: (py(p) - strip.y) / stripH() + .5, len: p.worm.len * 9, w: 4 + p.worm.thick * 10, c: p.worm.c, tip: p.worm.tip || p.worm.c });
+    plugs.push({ lx: (px(p) - strip.x) / w + .5, ly: (py(p) - strip.y) / h + .5, len: R * rand(.8, 1.2), w: R * .24, c: p.worm.c, tip: p.worm.tip || '#2e1d14', p });
   }
-  const tiny = Math.round(rand(25, 45)) * (state.place === 'nose' ? 2 : 1);
-  for (let i = 0; i < tiny; i++) plugs.push({ x: rand(.06, .94), y: rand(.15, .9), len: rand(3, 14), w: rand(1.2, 3), c: pick(['#e9cf8f', '#d8b56a', '#f1e2b4']), tip: pick(['#e9cf8f', '#4a3020']) });
-  strip = null; grab = null; state.score += 10; hud();
-  noise(.25, 3500, .6, 'highpass'); vib([120, 30, 60]);
+  const n = state.place === 'nose' ? 46 : 28;
+  for (let i = 0; i < n; i++) plugs.push({ lx: rand(.04, .96), ly: rand(.08, .92), len: R * rand(.2, .65), w: R * rand(.07, .14), c: pick(['#e9cf8f', '#d8b56a', '#f1e2b4']), tip: pick(['#1d120c', '#2e1d14', '#4a3020']) });
+  return plugs;
+}
+function stripStart(f) {
+  if (!strip) {
+    strip = { x: f.x, y: f.y, set: 0, peel: 0, target: 0, dir: 1, done: 0, buzz: 0, caught: 0 };
+    strip.plugs = makePlugs(); squelch(.2); vib(30); return toast('Nalepeno. Počkej, až zaschne…');
+  }
+  if (strip.done) return;
+  if (strip.set < 1) return toast('Ještě schne…', 900);
+  if (!inStrip(f.x, f.y, R * 2)) return toast('Chytni náplast a strhni ji', 1400);
+  if (!strip.target) strip.dir = f.x < strip.x ? 1 : -1; // odlepuje se od strany, za kterou chytíš
+  grab = { kind: 'strip', sx: f.x, sy: f.y, x: f.x, y: f.y, base: strip.peel, t: performance.now() };
+}
+function stripPulled(amount) { if (strip && !strip.done) strip.target = clamp(amount, strip.target, 1); }
+// kolik je odlepeno v pixelech a kam se dostal volný konec
+function stripGeo() {
+  const w = stripW(), h = stripH(), left = strip.x - w / 2, top = strip.y - h / 2, cut = w * strip.peel, lift = Math.min(R * 2.6, cut * .7);
+  const X = u => strip.dir > 0 ? left + u : left + w - u; // u = vzdálenost od hrany, kde se začalo
+  return { w, h, left, top, cut, lift, X };
+}
+// postup odlepování: drnčí, křupe a čepy vyskakují z pórů
+function stripUpdate(dt) {
+  if (strip.done) {
+    strip.done += dt;
+    if (strip.done > 2.2) stripDone();
+    return;
+  }
+  if (strip.set < 1) { strip.set = Math.min(1, strip.set + dt / 2.5); if (strip.set >= 1) { toast('Zaschlo! Táhni 🩹', 1600); vib(30); } return; }
+  if (grab && grab.kind === 'strip') stripPulled(strip.target + dt * .12);
+  if (strip.target <= strip.peel) return;
+  strip.peel = Math.min(strip.target, strip.peel + dt * .6);
+  strip.buzz -= dt;
+  if (strip.buzz <= 0) { vib([14, 9, 8, 7, 18, 8, 10]); crunch(.2); strip.buzz = .075; }
+  const { w, cut } = stripGeo();
+  for (const q of strip.plugs) {
+    const u = (strip.dir > 0 ? q.lx : 1 - q.lx) * w;
+    if (q.out || (strip.peel < 1 && cut - u < q.len)) continue;
+    q.out = true;
+    holes.push({ x: strip.x + (q.lx - .5) * w, y: strip.y + (q.ly - .5) * stripH(), r: q.w * .7, a: 6 });
+    if (q.p && !q.p.popped) {
+      const p = q.p; p.popped = true; p.age = 0; p.p = 0; p.scar = .25; p.rest = null; strip.caught++;
+      state.score += TYPES[p.type].pts; dropOut(p, p.worm, 'had'); p.out.pop(); // zůstane na náplasti, ne na kůži
+      noise(.06, 1400, .7, 'bandpass'); vib([45, 20, 25]); strip.buzz = .12; hud();
+    }
+  }
+  if (strip.peel >= 1) { strip.done = .001; grab = null; state.score += 10; hud(); noise(.25, 3500, .6, 'highpass'); vib([90, 30, 60]); }
+}
+function stripDone() {
+  const plugs = strip.plugs.map(q => ({ x: q.lx, y: q.ly * .8 + .18, len: q.len * .9, w: q.w * 1.3, c: q.c, tip: q.tip }));
+  const caught = strip.caught;
+  strip = null;
   showStrip(plugs, caught); checkDone();
 }
+function drawStrip() {
+  for (const o of holes) { // prázdný pór se světlým okrajem
+    ctx.globalAlpha = clamp(o.a / 2, 0, 1);
+    dot(o.x + .8, o.y + .9, o.r * 1.25, 'rgba(255,225,205,.8)'); dot(o.x, o.y, o.r, 'rgba(105,45,35,.75)');
+    ctx.globalAlpha = 1;
+  }
+  if (!strip) return;
+  const { w, h, left, top, cut, lift, X } = stripGeo();
+  const rect = (u0, u1) => [Math.min(X(u0), X(u1)), Math.abs(u1 - u0)];
+  if (strip.peel < 1) { // ještě přilepená část
+    const [rx, rw] = rect(cut, w);
+    ctx.fillStyle = `rgba(238,244,249,${.45 + strip.set * .5})`; ctx.fillRect(rx, top, rw, h);
+    ctx.strokeStyle = 'rgba(110,125,140,.55)'; ctx.lineWidth = 1.5; ctx.strokeRect(rx, top, rw, h);
+    ctx.strokeStyle = 'rgba(150,170,190,.25)';
+    for (let i = 10; i < rw; i += 10) { ctx.beginPath(); ctx.moveTo(rx + i, top); ctx.lineTo(rx + i, top + h); ctx.stroke(); }
+  }
+  if (strip.set < 1) { ctx.fillStyle = '#4aa3ff'; ctx.fillRect(left, top + h + 5, w * strip.set, 5); }
+  if (cut <= 0) return;
+  // odchlípnutá klopa: přetočená lepivou stranou nahoru
+  const fly = strip.done ? Math.min(1, strip.done) * R * 1.2 : 0;
+  ctx.save();
+  if (strip.done) { // celá náplast přiletí doprostřed, ať jde prohlédnout
+    const k = Math.min(1, strip.done * 2), mid = (X(cut) + X(cut * 1.85)) / 2;
+    ctx.translate((W / 2 - mid) * k, 0);
+  }
+  const fold = X(cut), end = X(cut * 1.85), endY = top - lift - fly, foldY = top - fly;
+  const quad = (dx, dy) => { ctx.beginPath(); ctx.moveTo(fold + dx, foldY + dy); ctx.lineTo(end + dx, endY + dy); ctx.lineTo(end + dx, endY + h + dy); ctx.lineTo(fold + dx, foldY + h + dy); ctx.closePath(); };
+  quad(8, 14 + lift * .4); ctx.fillStyle = 'rgba(60,20,10,.18)'; ctx.fill();
+  quad(0, 0); ctx.fillStyle = 'rgba(176,196,214,.96)'; ctx.fill(); ctx.strokeStyle = '#eef4f9'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.lineCap = 'round';
+  for (const q of strip.plugs) {
+    const u = (strip.dir > 0 ? q.lx : 1 - q.lx) * w, d = cut - u;
+    if (d <= 0) continue;
+    const fx = X(cut + d * .85), fy = top + q.ly * h - lift * d / cut - fly;
+    ctx.strokeStyle = q.c; ctx.fillStyle = q.c;
+    if (!q.out) { // natahuje se z póru
+      const sx = left + q.lx * w, sy = top + q.ly * h;
+      ctx.lineWidth = q.w * (1.5 - d / q.len * .7); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo((sx + fx) / 2, (sy + fy) / 2 + 4, fx, fy); ctx.stroke();
+      dot(sx, sy, q.w * .75, 'rgba(105,45,35,.8)');
+    } else { // visí nalepený, hlavičkou na náplasti
+      const bend = Math.sin(q.lx * 37) * q.w * 1.4;
+      ctx.beginPath(); ctx.moveTo(fx - q.w * .7, fy); ctx.quadraticCurveTo(fx + bend, fy + q.len * .5, fx + bend * .6, fy + q.len); ctx.quadraticCurveTo(fx + bend + q.w * .4, fy + q.len * .4, fx + q.w * .7, fy); ctx.fill();
+    }
+    dot(fx, fy, q.w * .85 + .8, q.tip);
+  }
+  if (grab && grab.kind === 'strip') finger(end, endY + h * .5, strip.dir > 0 ? -.35 : Math.PI + .35, .2);
+  ctx.restore();
+}
+
 function showStrip(plugs, caught) {
   const c = $('stripCv'), w = Math.min(300, W - 96), h = w * .62, g = c.getContext('2d');
   c.width = w * DPR; c.height = h * DPR; c.style.width = w + 'px'; c.style.height = h + 'px';
@@ -592,9 +677,9 @@ function showStrip(plugs, caught) {
   g.lineCap = 'round';
   for (const q of plugs.sort((a, b) => a.y - b.y)) {
     const x = q.x * w, y = q.y * h, lean = rand(-3, 3);
-    q.len *= 1.7; q.w *= 1.6;
+    q.len *= 1.1; q.w *= 1.1;
     g.fillStyle = q.c; g.beginPath(); g.moveTo(x - q.w / 2, y); g.lineTo(x + lean, y - q.len); g.lineTo(x + q.w / 2, y); g.fill();
-    g.fillStyle = q.tip; g.beginPath(); g.arc(x + lean, y - q.len, q.w * .28 + .6, 0, 7); g.fill();
+    g.fillStyle = q.tip; g.beginPath(); g.arc(x + lean, y - q.len, q.w * .45 + .8, 0, 7); g.fill();
   }
   $('stripText').textContent = `Na náplasti: ${plugs.length} mazových čepů. Velkých komedonů: ${caught}. +10`;
   setTimeout(() => $('stripView').hidden = false, 500);
@@ -670,7 +755,7 @@ function fail() {
 }
 // krátké ťuknutí v Safari = jedno zmáčknutí
 function tap() {
-  if (tapMode && grab && grab.kind === 'strip' && performance.now() - grab.t < 250) return stripPulled(strip.peel + .25);
+  if (tapMode && grab && grab.kind === 'strip' && performance.now() - grab.t < 250) return stripPulled(strip.target + .25);
   if (!tapMode || !act || state.tool === 'compress' || performance.now() - act.since > 250) return;
   const { p } = act, cap = ready(p) ? 1 : .72;
   if (act.peeling) {
@@ -744,7 +829,7 @@ function move(e) {
   if (state.tool === 'pad') wipe(e.clientX, e.clientY);
   if (state.tool === 'cream') cream(e.clientX, e.clientY, Math.min(Math.hypot(e.clientX - prev.x, e.clientY - prev.y), R));
   if (grab && grab.kind === 'tw') tweezerMove(e.clientX, e.clientY);
-  if (grab && grab.kind === 'strip') { grab.x = e.clientX; grab.y = e.clientY; stripPulled(grab.base + Math.hypot(grab.x - grab.sx, grab.y - grab.sy) / (R * 6)); }
+  if (grab && grab.kind === 'strip') { grab.x = e.clientX; grab.y = e.clientY; stripPulled(grab.base + Math.hypot(grab.x - grab.sx, grab.y - grab.sy) / (R * 7)); }
 }
 function up(e) {
   if (e.type === 'pointerup' && pointers.size === 1 && pointers.has(e.pointerId)) tap();
@@ -802,10 +887,9 @@ if (tapMode) $('vibNote').textContent = 'Na iPhonu na beďar rychle ťukej, kaž
 
 /* ---------- simulace ---------- */
 function update(dt) {
-  if (strip) {
-    if (strip.set < 1) { strip.set = Math.min(1, strip.set + dt / 2.5); if (strip.set >= 1) { toast('Zaschlo! Táhni 🩹', 1600); vib(30); } }
-    else if (grab && grab.kind === 'strip') stripPulled(strip.peel + dt * .15);
-  }
+  if (strip) stripUpdate(dt);
+  for (const o of holes) o.a -= dt;
+  holes = holes.filter(o => o.a > 0);
   for (const p of state.pimples) if (p.geyser > 0) geyser(p, dt);
   const held = focusPoint();
   if (held && state.tool === 'cream') cream(held.x, held.y, dt * R * 5);
@@ -1048,18 +1132,6 @@ function swab(x, y, angle) {
   ctx.beginPath(); ctx.ellipse(R * .45, 0, R * .6, R * .36, 0, 0, 7); ctx.fill();
   ctx.restore();
 }
-function drawStrip() {
-  if (!strip) return;
-  const w = stripW(), h = stripH(), x = strip.x - w / 2, y = strip.y - h / 2, cut = w * strip.peel;
-  const wet = 1 - strip.set;
-  ctx.fillStyle = `rgba(235,242,248,${.5 + strip.set * .42})`; ctx.fillRect(x + cut, y, w - cut, h);
-  ctx.strokeStyle = 'rgba(120,135,150,.5)'; ctx.lineWidth = 1.5; ctx.strokeRect(x + cut, y, w - cut, h);
-  if (wet > 0) { ctx.fillStyle = '#4aa3ff'; ctx.fillRect(x, y + h + 5, w * strip.set, 5); }
-  if (cut > 0) { // odchlípnutý konec
-    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x + cut, y + 8, Math.min(cut, w - cut) + 10, h);
-    ctx.fillStyle = '#cfd9e2'; ctx.fillRect(x + cut, y - 6 - strip.peel * 14, Math.min(cut, w * .55), h);
-  }
-}
 function drawTweezers() {
   if (!grab || grab.kind !== 'tw') return;
   const { p, w, x, y, k } = grab, ox = px(p), oy = py(p), r = pr(p), thick = Math.max(3, r * w.thick * (1.5 - k * .7));
@@ -1100,7 +1172,6 @@ function scene(time, zoomed) {
   ctx.drawImage(stains, 0, 0, W, H);
   for (const c of state.scars) drawScar(c, c.x * W, c.y * H, c.size * R);
   for (const p of state.pimples) drawPimple(p, time);
-  drawStrip();
   drawSmears();
   if (act && state.tool !== 'compress') { // záhyby od stisku
     const x = px(act.p), y = py(act.p), r = pr(act.p);
@@ -1110,6 +1181,7 @@ function scene(time, zoomed) {
     }
   }
   drawTools(zoomed);
+  drawStrip();
   drawTweezers();
   for (const d of drops) dot(d.x, d.y, d.r, d.c);
 }
