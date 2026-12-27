@@ -78,18 +78,26 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
   let tip: [Muscle, XY] | null = null
   const listeners = new AbortController()
 
-  /** jedno bříško: povázka, šlachy, obrys a vlákna */
+  /** jedno bříško: povázka, šlachy, objem, obrys a vlákna */
   function belly(q: ReturnType<typeof shape>, id: string, c: string[], on: boolean) {
+    const wide = Math.hypot(+q.g[2] - +q.g[0], +q.g[3] - +q.g[1])
+    // čára po obrysu, ořízlá dovnitř; posunutá stíní nebo nasvěcuje jen jednu stranu
+    const edge = (color: string, width: number, op: number, dx = 0, dy = 0) => `<path d="${q.outline}"${dx || dy ? ` transform="translate(${dx} ${dy})"` : ''} stroke="${color}" stroke-width="${width}" stroke-opacity="${op}"/>`
+    const shade = (dx: number, dy: number, op: number) => `<path d="${q.outline}" transform="translate(${dx} ${dy})" fill="#14030a" opacity="${op}" pointer-events="none"/>`
     return `<linearGradient id="g-${id}" gradientUnits="userSpaceOnUse" x1="${q.g[0]}" y1="${q.g[1]}" x2="${q.g[2]}" y2="${q.g[3]}"><stop offset="0" stop-color="${c[0]}"/><stop offset=".3" stop-color="${c[1]}"/><stop offset=".62" stop-color="${c[2]}"/><stop offset="1" stop-color="${c[3]}"/></linearGradient>
         <clipPath id="c-${id}"><path d="${q.outline}"/></clipPath>
-        ${q.apo ? `<path d="${q.apo}" fill="#faf5e9" fill-opacity=".95" stroke="#c3b393" stroke-width=".9" stroke-opacity=".3" pointer-events="none"/><path d="${q.af}" fill="none" stroke="#c9b99a" stroke-opacity=".75" stroke-width=".9" stroke-linecap="round" pointer-events="none"/>` : ''}
-        ${q.cords.map((t) => `<path d="${t}" fill="#e6eeeb" stroke="#8fa69f" stroke-width=".9" stroke-linejoin="round"/>`).join('')}
-        <path d="${q.outline}" transform="translate(2 3)" fill="#2a1009" opacity=".15" pointer-events="none"/>
-        <path class="belly" d="${q.outline}" fill="url(#g-${id})" stroke="${on ? '#23201c' : '#571813'}" stroke-width="${on ? 1.8 : 0.9}" stroke-linejoin="round"${on ? ' vector-effect="non-scaling-stroke"' : ''}/>
+        ${q.apo ? `<path d="${q.apo}" fill="url(#pitva-fascia)" stroke="#b7ab90" stroke-width=".9" stroke-opacity=".35" pointer-events="none"/><path d="${q.af}" fill="none" stroke="#b8a887" stroke-opacity=".7" stroke-width=".9" stroke-linecap="round" pointer-events="none"/>` : ''}
+        ${q.cords.map((t) => `<path d="${t}" fill="#dfe3da" stroke="#7f8f86" stroke-width=".8" stroke-linejoin="round"/><path d="${t}" transform="translate(-.5 -.7)" fill="none" stroke="#fffef8" stroke-width=".7" stroke-opacity=".75" pointer-events="none"/>`).join('')}
+        ${shade(1.2, 1.8, .24)}${shade(3, 5, .12)}
+        <path class="belly" d="${q.outline}" fill="url(#g-${id})" stroke="${on ? '#23201c' : '#4a1210'}" stroke-width="${on ? 1.8 : 0.7}" stroke-opacity="${on ? 1 : .6}" stroke-linejoin="round"${on ? ' vector-effect="non-scaling-stroke"' : ''}/>
         <g fill="none" clip-path="url(#c-${id})" stroke-linecap="round">
-          <path d="${q.outline}" stroke="#35090a" stroke-width="7" stroke-opacity=".2"/>
-          <path d="${q.light}" stroke="#ffd5c6" stroke-width=".8" stroke-opacity=".36"/>
-          <path d="${q.dark}" stroke="#44090a" stroke-width=".9" stroke-opacity=".36"/>
+          ${edge('#2a0405', 14, .12)}${edge('#2a0405', 7, .17)}${edge('#2a0405', 2.6, .2)}
+          ${edge('#1d0208', 9, .2, -3.5, -4.5)}${edge('#ffc9b2', 5, .17, 3, 4)}
+          ${wide < 70 ? `<path d="${q.line}" stroke="#ff9278" stroke-width="${(wide * .36).toFixed(1)}" stroke-opacity=".1" stroke-linecap="butt"/><path d="${q.line}" stroke="#ffc9b8" stroke-width="${(wide * .14).toFixed(1)}" stroke-opacity=".1" stroke-linecap="butt"/>` : ''}
+          <path d="${q.light}" stroke="#ffd5c6" stroke-width=".8" stroke-opacity=".34"/>
+          <path d="${q.light}" transform="translate(1.4 1.7)" stroke="#ffd5c6" stroke-width=".4" stroke-opacity=".22"/>
+          <path d="${q.dark}" stroke="#3d0507" stroke-width=".9" stroke-opacity=".38"/>
+          <path d="${q.dark}" transform="translate(-1.5 -1.9)" stroke="#3d0507" stroke-width=".45" stroke-opacity=".3"/>
           ${q.sep ? `<path d="${q.sep}" stroke="#3d0c0c" stroke-width="1.5" stroke-opacity=".6"/>` : ''}
           ${q.spear ? `<path d="${q.spear}" fill="#eef3f1" fill-opacity=".62"/>` : ''}
         </g>
@@ -97,13 +105,34 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
   }
 
   /** světlé povázkové plochy: až přes všechna bříška, ať mezi nimi nezůstane šev */
-  const fascia = (d: string) => (d ? `<path d="${d}" fill="#f6f3ea" fill-opacity=".88" stroke="#f6f3ea" stroke-width="2" stroke-opacity=".3" stroke-linejoin="round" pointer-events="none"/>` : '')
+  const fascia = (d: string) => (d ? `<path d="${d}" fill="url(#pitva-fascia)" fill-opacity=".92" stroke="#e9e2d0" stroke-width="2" stroke-opacity=".3" stroke-linejoin="round" pointer-events="none"/>` : '')
 
   interface Item { key: string; html: string; z: number; id?: string; faded?: boolean; fit?: boolean; dim?: number }
   const art = document.createElementNS('http://www.w3.org/2000/svg', 'g')
   svg.replaceChildren(art)
   const nodes = new Map<string, { el: SVGGElement; html: string }>()
   const shapes = new Map<string, { key: string; q: ReturnType<typeof shape> }>()
+
+  /** Liší-li se zápis jen hodnotami atributů (pootočená kost, nový tvar svalu), přepíšou se přímo v hotových
+   *  značkách: skládat celou vrstvu znovu je při tažení zbytečně pomalé. */
+  function patch(el: Element, before: string, after: string) {
+    const a = before.split(/="([^"]*)"/), b = after.split(/="([^"]*)"/)
+    if (a.length !== b.length || a.some((text, i) => !(i % 2) && text !== b[i])) return false
+    const all = el.getElementsByTagName('*'), tags = (t: string) => t.match(/<[a-zA-Z]/g)?.length ?? 0
+    if (all.length !== tags(after)) return false
+    const shared = new Set<Element>()
+    let n = -1
+    for (let i = 1; i < a.length; i += 2) {
+      n += tags(a[i - 1])
+      if (a[i] === b[i]) continue
+      all[n].setAttribute(a[i - 1].match(/\S+$/)![0], b[i])
+      const resource = all[n].closest('clipPath, linearGradient')
+      if (resource) shared.add(resource)
+    }
+    // Safari si ořez a přechod pamatuje; znovu vložené si je načte
+    for (const x of shared) x.replaceWith(x.cloneNode(true))
+    return true
+  }
 
   /** srovná obsah <svg> se seznamem vrstev; beze změny zůstane, co se nepohnulo */
   function sync(items: Item[]) {
@@ -118,7 +147,10 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
         }
         nodes.set(it.key, n)
       }
-      if (n.html !== it.html) n.el.innerHTML = n.html = it.html
+      if (n.html !== it.html) {
+        if (!n.html || !patch(n.el, n.html, it.html)) n.el.innerHTML = it.html
+        n.html = it.html
+      }
       if (it.id) n.el.setAttribute('opacity', it.dim ? String(it.dim) : it.faded ? '0.38' : '1')
       if (n.el === next) next = next.nextSibling
       else art.insertBefore(n.el, next)
