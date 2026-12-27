@@ -220,7 +220,7 @@ const PK: MuscleSource[] = [
  sep:'=p399,192 =f394,222 =f388,258 =f382,300 =f380,345 =f386,389 =t400,430 =t418,464 =t430,496',ten:['=t447,527 =t462,546 =m475,561 =m482,568'],w0:4,w1:2.2,
  z:'přední část na sakrotuberálním vazu, zadní na sedacím hrbolu',u:'povázkami na čéšku, čéškový vaz a hřeben holenní kosti, přídatnou šlachou na patní hrbol',f:'Natahuje kyčel a hlezno. Přední část natahuje koleno, zadní ho ohýbá.'},
 {id:'glm',lat:'m. gluteus medius',l:1,act:{hip:-28},bk:.6,
- a:'=p236,112 =p250,96 =p274,90 =p303,101 =p330,133 =p348,165 =f359,192',b:'=p238,142 =p254,158 =p279,173 =p306,188 =p328,201 =f343,207 =f353,206',oc:'=p229,125',
+ a:'=p231,108 =p246,95 =p272,90 =p303,101 =p330,133 =p348,165 =f359,192',b:'=p234,148 =p253,160 =p279,173 =p306,188 =p328,201 =f343,207 =f353,206',oc:'=p225.5,127',
  w0:11,w1:7,
  ax:'=f360,196 =f360,202',
  z:'hřeben a hýžďová plocha kosti kyčelní',u:'velký chocholík',f:'Nejsilnější natahovač kyčle.'},
