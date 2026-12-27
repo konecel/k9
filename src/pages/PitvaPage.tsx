@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui'
 import { MUSCLES } from '../lib/pitva/drawing'
-import { createViewer, type Selection } from '../lib/pitva/viewer'
+import { MAX_ZOOM, createViewer, type Selection } from '../lib/pitva/viewer'
 
 const LAYERS = [
   { l: 1, label: 'Povrch' },
@@ -12,6 +12,7 @@ const LAYERS = [
 const LAYER_NAME = { 1: 'povrchová', 2: 'střední', 3: 'hluboká' }
 const LEGEND = [['#b0443b', 'sval'], ['#ff7a1a', 'stahuje se'], ['#4a7fd6', 'protahuje se']]
 const BY_LAYER = [...MUSCLES].sort((x, y) => x.l - y.l)
+const zoomCls = 'flex h-[42px] w-[42px] items-center justify-center rounded-full border border-line bg-white/90 hover:bg-paper disabled:opacity-40'
 
 // rozdělaná pitva přežije přepnutí na jinou stránku aplikace
 let remembered: Selection = { sel: null, removed: [] }
@@ -21,11 +22,12 @@ export default function PitvaPage() {
   const viewer = useRef<ReturnType<typeof createViewer>>(null)
   const [state, setState] = useState(remembered)
   const [angles, setAngles] = useState('')
+  const [zoom, setZoom] = useState(1)
   const { sel, removed } = state
   const muscle = MUSCLES.find((m) => m.id === sel)
 
   useEffect(() => {
-    const v = createViewer(svg.current!, { onSelect: (id) => setState((s) => ({ ...s, sel: id })), onAngles: setAngles })
+    const v = createViewer(svg.current!, { onSelect: (id) => setState((s) => ({ ...s, sel: id })), onAngles: setAngles, onZoom: setZoom })
     viewer.current = v
     return () => v.destroy()
   }, [])
@@ -48,7 +50,7 @@ export default function PitvaPage() {
       <div>
         <h1 className="text-2xl font-bold">Pitva psa: pánevní končetina</h1>
         <p className="text-sm text-muted">
-          Ťukni na sval a ukáže se jeho latinský název. Dalším ťuknutím popisek schováš. <strong>Chyť ho prstem a táhni</strong>: sval se stáhne a klouby se pohnou. Hlava psa je vlevo.
+          Ťukni na sval a ukáže se jeho latinský název. Dalším ťuknutím popisek schováš. <strong>Chyť ho prstem a táhni</strong>: sval se stáhne a klouby se pohnou. Hlava psa je vlevo. <strong>Dvěma prsty</strong> obraz přiblížíš a posuneš.
         </p>
       </div>
 
@@ -59,8 +61,15 @@ export default function PitvaPage() {
               <button key={x.l} type="button" className="rounded-full border border-line bg-white px-3 py-1.5 text-sm hover:bg-paper" onClick={() => showLayer(x.l)}>{x.label}</button>
             ))}
           </div>
-          <svg ref={svg} viewBox="120 50 360 660" role="img" aria-label="Boční pohled na pánevní končetinu psa" className="block h-[62vh] w-full touch-none select-none [&_.lab]:cursor-pointer [&_.mus]:cursor-grab" />
-          <p className="min-h-5 text-center text-sm text-muted">{angles}</p>
+          <div className="relative">
+            <svg ref={svg} viewBox="120 50 360 660" role="img" aria-label="Boční pohled na pánevní končetinu psa" className="block h-[62vh] w-full touch-none select-none [&_.lab]:cursor-pointer [&_.mus]:cursor-grab" />
+            <div className="absolute right-0 bottom-0 flex flex-col gap-1.5">
+              <button type="button" aria-label="Přiblížit" className={`${zoomCls} text-xl`} disabled={zoom >= MAX_ZOOM} onClick={() => viewer.current?.zoomStep(1.6)}>+</button>
+              <button type="button" aria-label="Oddálit" className={`${zoomCls} text-xl`} disabled={zoom === 1} onClick={() => viewer.current?.zoomStep(1 / 1.6)}>−</button>
+              <button type="button" aria-label="Zobrazit celou nohu" className={`${zoomCls} text-xs`} disabled={zoom === 1} onClick={() => viewer.current?.resetZoom()}>Celá</button>
+            </div>
+          </div>
+          <p data-testid="angles" className="min-h-5 text-center text-sm text-muted">{angles}</p>
           <div className="flex justify-center gap-3 text-xs text-muted">
             {LEGEND.map(([color, label]) => (
               <span key={label} className="flex items-center gap-1">
