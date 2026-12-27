@@ -1,23 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui'
 import { MUSCLES } from '../lib/pitva/drawing'
-import { START, bonesOnly, cut, pick, showLayer, showMedial, shown, undo, type Selection } from '../lib/pitva/state'
+import { START, bonesOnly, cut, hasInside, pick, showLayer, showMedial, showRegion, shown, undo, type Selection } from '../lib/pitva/state'
+import { GROUPS_OF, LAYER_NAME, REGIONS } from '../lib/pitva/labels'
 import { MAX_ZOOM, createViewer } from '../lib/pitva/viewer'
 
 const LAYERS = [
-  { label: 'Povrch', to: () => showLayer(1) },
-  { label: 'Střední vrstva', to: () => showLayer(2) },
-  { label: 'Hluboká', to: () => showLayer(3) },
+  { label: 'Povrch', to: (s: Selection) => showLayer(s, 1) },
+  { label: 'Střední vrstva', to: (s: Selection) => showLayer(s, 2) },
+  { label: 'Hluboká', to: (s: Selection) => showLayer(s, 3) },
   { label: 'Vnitřní strana', to: showMedial },
   { label: 'Jen kostra', to: bonesOnly },
 ]
-const LAYER_NAME = { 1: 'povrchová', 2: 'střední', 3: 'hluboká' }
 const LEGEND = [['#b0443b', 'sval'], ['#ff7a1a', 'stahuje se'], ['#4a7fd6', 'protahuje se']]
-const BY_LAYER = [...MUSCLES].sort((x, y) => x.l - y.l)
-const GROUPS = [
-  { title: 'Zvenku', muscles: BY_LAYER.filter((m) => m.l !== 4) },
-  { title: 'Jen zevnitř', muscles: BY_LAYER.filter((m) => m.l === 4) },
-]
 const zoomCls = 'flex h-[42px] w-[42px] items-center justify-center rounded-full border border-line bg-white/90 hover:bg-paper disabled:opacity-40'
 
 // rozdělaná pitva přežije přepnutí na jinou stránku aplikace
@@ -29,7 +24,7 @@ export default function PitvaPage() {
   const [state, setState] = useState(remembered)
   const [angles, setAngles] = useState('')
   const [zoom, setZoom] = useState(1)
-  const { sel, removed, medial } = state
+  const { sel, removed, medial, region } = state
   const muscle = MUSCLES.find((m) => m.id === sel)
 
   useEffect(() => {
@@ -45,7 +40,7 @@ export default function PitvaPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold">Pitva psa: pánevní končetina</h1>
+        <h1 className="text-2xl font-bold">Pitva psa</h1>
         <p className="text-sm text-muted">
           Ťukni na sval a ukáže se jeho latinský název. Dalším ťuknutím popisek schováš. <strong>Chyť ho prstem a táhni</strong>: sval se stáhne a klouby se pohnou. Hlava psa je vlevo, při pohledu na vnitřní stranu vpravo. <strong>Dvěma prsty</strong> obraz přiblížíš a posuneš.
         </p>
@@ -53,15 +48,31 @@ export default function PitvaPage() {
 
       <div className="grid gap-4 md:grid-cols-[1.2fr_1fr] md:items-start">
         <section className="min-w-0 rounded-xl border border-line bg-white p-2.5 sm:p-4">
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Část těla">
+            {REGIONS.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={region === id}
+                className={`rounded-full border px-3 py-1.5 text-sm font-medium ${region === id ? 'border-brand bg-brand text-white' : 'border-line bg-white hover:bg-paper'}`}
+                onClick={() => setState((s) => showRegion(s, id))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5 border-t border-line pt-2" role="group" aria-label="Vrstva">
             {LAYERS.map((x) => {
-              const pressed = medial && x.to === showMedial
+              const inside = x.to === showMedial
+              const pressed = medial && inside
               return (
                 <button
                   key={x.label}
                   type="button"
-                  aria-pressed={x.to === showMedial ? pressed : undefined}
-                  className={`rounded-full border px-3 py-1.5 text-sm ${pressed ? 'border-brand bg-brand text-white' : 'border-line bg-white hover:bg-paper'}`}
+                  aria-pressed={inside ? pressed : undefined}
+                  disabled={inside && !hasInside(region)}
+                  title={inside && !hasInside(region) ? 'Vnitřní strana je u končetin' : undefined}
+                  className={`rounded-full border px-3 py-1.5 text-sm disabled:opacity-40 ${pressed ? 'border-brand bg-brand text-white' : 'border-line bg-white hover:bg-paper'}`}
                   onClick={() => setState(x.to)}
                 >
                   {x.label}
@@ -70,11 +81,11 @@ export default function PitvaPage() {
             })}
           </div>
           <div className="relative">
-            <svg ref={svg} viewBox="120 50 360 660" role="img" aria-label="Boční pohled na pánevní končetinu psa" className="block h-[62vh] w-full touch-none select-none [&_.lab]:cursor-pointer [&_.mus]:cursor-grab" />
+            <svg ref={svg} viewBox="120 50 360 660" role="img" aria-label="Boční pohled na psa" className={`block w-full touch-none select-none [&_.lab]:cursor-pointer [&_.mus]:cursor-grab ${hasInside(region) ? 'h-[62vh]' : 'h-[min(62vh,90vw)]'}`} />
             <div className="absolute right-0 bottom-0 flex flex-col gap-1.5">
               <button type="button" aria-label="Přiblížit" className={`${zoomCls} text-xl`} disabled={zoom >= MAX_ZOOM} onClick={() => viewer.current?.zoomStep(1.6)}>+</button>
               <button type="button" aria-label="Oddálit" className={`${zoomCls} text-xl`} disabled={zoom === 1} onClick={() => viewer.current?.zoomStep(1 / 1.6)}>−</button>
-              <button type="button" aria-label="Zobrazit celou nohu" className={`${zoomCls} text-xs`} disabled={zoom === 1} onClick={() => viewer.current?.resetZoom()}>Celá</button>
+              <button type="button" aria-label="Zobrazit celý výřez" className={`${zoomCls} text-xs`} disabled={zoom === 1} onClick={() => viewer.current?.resetZoom()}>Vše</button>
             </div>
           </div>
           <p data-testid="angles" className="min-h-5 text-center text-sm text-muted">{angles}</p>
@@ -92,7 +103,7 @@ export default function PitvaPage() {
           {muscle ? (
             <>
               <h2 className="text-lg font-semibold italic">{muscle.lat}</h2>
-              <p className="text-sm text-muted">{medial ? 'vnitřní strana' : `${LAYER_NAME[muscle.l as 1 | 2 | 3]} vrstva`}</p>
+              <p className="text-sm text-muted">{medial ? 'vnitřní strana' : muscle.ghost ? 'podkožní sval' : `${LAYER_NAME[muscle.l - 1]} vrstva`}</p>
               <dl className="my-2 grid grid-cols-[5.5rem_1fr] gap-x-2 gap-y-1 text-sm">
                 <dt className="text-muted">Začátek</dt><dd>{muscle.z}</dd>
                 <dt className="text-muted">Úpon</dt><dd>{muscle.u}</dd>
@@ -111,9 +122,9 @@ export default function PitvaPage() {
             <Button variant="ghost" disabled={!removed.length} onClick={() => setState(undo)}>Vrátit poslední</Button>
           </div>
           <p className="mt-3 text-xs text-muted">
-            Zkušební verze. Polohy a tvary svalů vycházejí ze studijních nákresů; kresby jsou vlastní a zjednodušené a rozsah pohybu je jen názorný. Popisy vycházejí ze studijního přehledu a v Millerovi ještě nejsou ověřené.
+            Zkušební verze. Polohy a tvary svalů vycházejí ze studijních nákresů; kresby jsou vlastní a zjednodušené a rozsah pohybu je jen názorný. Popisy (začátek, úpon, funkce) jsou zjednodušené a v Millerovi ještě nejsou ověřené.
           </p>
-          {GROUPS.map((group) => (
+          {GROUPS_OF(MUSCLES, region).map((group) => (
             <div key={group.title} className="mt-3">
               <h3 className="mb-1.5 text-xs font-medium text-muted">{group.title}</h3>
               <div className="flex flex-wrap gap-1.5">

@@ -1,20 +1,32 @@
-// Svaly pánevní končetiny pro stránku Pitva: geometrie kresby a popisky.
-// Kresby jsou vlastní a zjednodušené (polohy podle studijních nákresů). Popisy vycházejí ze studijního
-// přehledu svalů pánevní končetiny psa, v Millerovi ještě nejsou ověřené.
+// Svaly pro stránku Pitva: geometrie kresby a popisky. Tady je pánevní končetina, ostatní oblasti jsou
+// v hk.ts (hrudní končetina), trup.ts a hlava.ts (hlava a krk).
+// Kresby jsou vlastní a zjednodušené (polohy podle studijních nákresů). Popisy vycházejí ze studijních
+// přehledů svalů psa, v Millerovi ještě nejsou ověřené.
 //
-// Zápis bodu: "p x,y" / "f" / "t" / "m" / "k" = souřadnice v kresbě, které se hýbou s pánví, stehnem, bércem,
-// hleznem nebo čéškou. "F u,h" / "T" / "M" = podél stehna, bérce, nártu (u = 0..1 od horního kloubu, h = dozadu).
+// Zápis bodu: písmeno úseku a souřadnice v kresbě; bod se hýbe se svým úsekem (viz Seg v rig.ts):
+// "p" pánev, "f" stehno, "t" bérec, "m" hlezno, "k" čéška, "q" ocas, "x" hrudník a bedra, "s" lopatka,
+// "h" paže, "r" předloktí, "c" tlapa, "n" krk, "d" hlava, "j" dolní čelist, "y" klenba bránice.
+// "F u,h" / "T" / "M" = podél stehna, bérce, nártu (u = 0..1 od horního kloubu, h = dozadu).
 // "~0.4" = bod sleduje svou kost jen ze 40 %, zbytek drží s kostí nad ní.
 // a, b = dva okraje svalu od začátku k úponu; oc, ic = tvar konce; to, ten = šlachy; apo, af = povázka;
 // ax = dráha k úponu pro výpočet délky; bk = jak moc se sval vyklene. Pořadí = pořadí kreslení uvnitř vrstvy.
 
-export type Joint = 'hip' | 'stifle' | 'hock'
+import type { Joint } from './rig'
+import { HK } from './hk'
+import { TRUP } from './trup'
+import { HLAVA } from './hlava'
+
+export type { Joint }
+/** oblast těla: hlava a krk, trup, hrudní a pánevní končetina */
+export type Region = 'hl' | 'tr' | 'hk' | 'pk'
 
 /** tvar jednoho bříška; ostatní vlastnosti přebírá od svalu */
 export interface Belly { a: string; b: string; oc?: string; ic?: string; ten?: string[]; w0?: number; w1?: number }
 
 export interface MuscleSource {
   id: string
+  /** kam sval patří; první je jeho hlavní oblast (bez uvedení pánevní končetina) */
+  reg?: Region[]
   /** latinský název */
   lat: string
   /** pohled zvenku: 1 povrchová, 2 střední, 3 hluboká vrstva; 4 = sval je vidět jen zevnitř */
@@ -23,8 +35,8 @@ export interface MuscleSource {
   med?: 1 | 2
   /** jiný tvar pro pohled zevnitř, když z každé strany vypadá sval jinak */
   inner?: Belly
-  /** druhé bříško téhož svalu, kreslí se přes první */
-  also?: Belly
+  /** další bříška téhož svalu, kreslí se přes první */
+  also?: Belly | Belly[]
   /** pohyb kloubů při plném stahu ve stupních, kladně po směru hodin */
   act: Partial<Record<Joint, number>>
   a: string
@@ -46,8 +58,14 @@ export interface MuscleSource {
   sp?: 1
   /** prostý pruh: při pohybu se natahuje rovnoměrně */
   lin?: 1
-  /** kreslí se pod pánví */
+  /** kreslí se pod kostmi své končetiny (u trupu a hlavy pod kostrou) */
   under?: boolean
+  /** plochý sval: směr vláken ve stupních */
+  hatch?: number
+  /** leží podél páteře: každý bod jde se svým úsekem, netáhne se od začátku k úponu */
+  seg?: 1
+  /** tenký podkožní sval: kreslí se průsvitně a jen když je vybraný */
+  ghost?: 1
   /** začátek */
   z: string
   /** úpon */
@@ -58,7 +76,7 @@ export interface MuscleSource {
   note?: string
 }
 
-export const SOURCE: MuscleSource[] = [
+const PK: MuscleSource[] = [
 // hluboká vrstva
 {id:'ilio',med:2,under:true,lat:'m. iliopsoas',l:3,act:{hip:35},bk:.8,
  a:'p96,126 p140,131 p188,143 p232,163 p261,187 f275,203',b:'p96,148 p138,163 p184,181 p222,197 p249,210 f267,216',oc:'p86,137',
@@ -205,3 +223,5 @@ export const SOURCE: MuscleSource[] = [
  a:'p165,109 p151,128 p156,166 f165,212 f176,257 f189,301 f203,338 k212,355',b:'p178,108 p167,130 p171,166 f180,212 f192,256 f204,297 f214,331 k220,349',oc:'p173,102',
  z:'hřeben a přední spodní trn kosti kyčelní, bederní povázka',u:'do povázky nad kolenem',f:'Ohýbá kyčel a natahuje koleno.'},
 ]
+
+export const SOURCE: MuscleSource[] = [...TRUP, ...HLAVA, ...HK, ...PK]

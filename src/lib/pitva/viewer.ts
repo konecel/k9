@@ -1,7 +1,8 @@
 // Ovládání kresby: vykreslení do <svg>, popisek, ťuknutí a tažení prstem, animace stahu.
-import { MUSCLES, bones, shape, type Angles, type Muscle, type XY } from './drawing'
-import type { Joint } from './muscles'
-import { depth, shown, type Selection } from './state'
+import { MUSCLES, shape, type Muscle } from './drawing'
+import { REST, type Angles, type Joint, type XY } from './rig'
+import { skeleton, type Layer } from './skeleton'
+import { depth, inView, shown, type Selection, type View } from './state'
 
 interface Callbacks {
   onSelect: (id: string | null) => void
@@ -10,11 +11,33 @@ interface Callbacks {
 }
 
 export const MAX_ZOOM = 6
-/** výřez celé nohy v klidu; při přiblížení se měří od něj */
-const BASE = { x: 62, y: 46, w: 434, h: 674 }
-type Box = typeof BASE
-/** pohled zevnitř je zrcadlový: x' = MIRROR - x */
-const MIRROR = BASE.x * 2 + BASE.w
+interface Box { x: number; y: number; w: number; h: number }
+/** výřez každé oblasti v klidu; při přiblížení se měří od něj */
+const BOXES: Record<View, Box> = {
+  all: { x: -738, y: -112, w: 1232, h: 838 },
+  hl: { x: -736, y: -112, w: 470, h: 480 },
+  tr: { x: -370, y: 40, w: 850, h: 420 },
+  hk: { x: -505, y: -40, w: 600, h: 766 },
+  pk: { x: 62, y: 46, w: 434, h: 674 },
+}
+/** pohled zevnitř ukazuje jen samotnou končetinu */
+const INSIDE: Partial<Record<View, Box>> = { hk: { x: -350, y: 62, w: 290, h: 664 }, pk: BOXES.pk }
+
+/** co dělá kladný a záporný úhel v každém kloubu */
+const WORDS: [Joint, string, string, string][] = [
+  ['hip', 'Kyčel', 'ohnutí', 'natažení'], ['stifle', 'Koleno', 'natažení', 'ohnutí'], ['hock', 'Hlezno', 'ohnutí', 'natažení'],
+  ['scap', 'Končetina', 'dopředu', 'dozadu'], ['sho', 'Rameno', 'natažení', 'ohnutí'], ['elb', 'Loket', 'ohnutí', 'natažení'], ['carp', 'Zápěstí', 'natažení', 'ohnutí'],
+  ['neck', 'Krk', 'natažení', 'ohnutí'], ['poll', 'Hlava', 'natažení', 'ohnutí'], ['jaw', 'Čelist', 'zavírá se', 'otevírá se'],
+  ['back', 'Hřbet', 'ohnutí', 'natažení'], ['tail', 'Ocas', 'dolů', 'nahoru'], ['air', 'Hrudník', 'nádech', 'výdech'],
+]
+
+/** pořadí mezi vrstvami kostry (viz Layer.z) */
+const zone = (m: Muscle, medial: boolean) => {
+  if (m.ghost) return 30
+  if (medial) return 20
+  if (m.reg[0] === 'hk' || m.reg[0] === 'pk') return m.under ? 9 : 20
+  return m.under ? -5 : 5
+}
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
 /** jeden prst: ťuknutí a tažení svalu, na volném místě posun; dva prsty: přiblížení a posun */
@@ -36,6 +59,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
   let sel: string | null = null
   let removed: string[] = []
   let medial = false
+  let region: View = 'all'
   let pose = 0
   let anim = 0
   let timer = 0
@@ -44,8 +68,9 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
   let zoom = 1
   let cx = 0
   let cy = 0
-  let fit: Box = BASE
-  let view = { ...BASE, s: 1 }
+  let base: Box = BOXES.all
+  let fit: Box = base
+  let view = { ...base, s: 1 }
   let tip: [Muscle, XY] | null = null
   const listeners = new AbortController()
 
@@ -67,39 +92,96 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
         <path d="${q.line}" fill="none" stroke="transparent" stroke-width="14"/>`
   }
 
+  interface Item { key: string; html: string; z: number; id?: string; faded?: boolean; fit?: boolean }
+  const art = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+  svg.replaceChildren(art)
+  const nodes = new Map<string, { el: SVGGElement; html: string }>()
+  const shapes = new Map<string, { key: string; q: ReturnType<typeof shape> }>()
+
+  /** srovná obsah <svg> se seznamem vrstev; beze změny zůstane, co se nepohnulo */
+  function sync(items: Item[]) {
+    let next = art.firstChild
+    for (const it of items) {
+      let n = nodes.get(it.key)
+      if (!n) {
+        n = { el: document.createElementNS('http://www.w3.org/2000/svg', 'g'), html: '' }
+        if (it.id) {
+          n.el.setAttribute('class', 'mus')
+          n.el.dataset.id = it.id
+        }
+        nodes.set(it.key, n)
+      }
+      if (n.html !== it.html) n.el.innerHTML = n.html = it.html
+      if (it.id) n.el.setAttribute('opacity', it.faded ? '0.38' : '1')
+      if (n.el === next) next = next.nextSibling
+      else art.insertBefore(n.el, next)
+    }
+    while (next) {
+      const after: ChildNode | null = next.nextSibling
+      art.removeChild(next)
+      next = after
+    }
+  }
+
   function draw() {
-    const a: Angles = { hip: 0, stifle: 0, hock: 0 }
+    const a: Angles = { ...REST }
     const S = MUSCLES.find((m) => m.id === sel)
     if (S) for (const k of Object.keys(S.act) as Joint[]) a[k] = S.act[k]! * pose
-    let h = '', under = '', anchor: XY | null = null
-    const vis = MUSCLES.filter((m) => shown(m, medial) && !removed.includes(m.id))
-      .sort((x, y) => depth(y, medial) - depth(x, medial) || Number(x.id === sel) - Number(y.id === sel))
+    let anchor: XY | null = null
+    const moving = pose > 0.02
+    const vis = MUSCLES.filter((m) => inView(m, region) && (m.ghost ? m.id === sel : shown(m, medial) && !removed.includes(m.id)))
+    const items: (Item & { l: number })[] = skeleton(a, region, medial).map((x: Layer) => ({ ...x, l: 0 }))
     for (const m of vis) {
       const on = m.id === sel
-      const moving = pose > 0.02
       const main = (medial && m.inner) || m
-      const bellies = main.also ? [main, main.also] : [main]
-      const drawn = bellies.map((g) => shape(g, a, on && (g.swell || !Object.keys(g.act).length) ? pose : 0))
-      const stretched = moving && !on && drawn[0].ratio > 1.05
+      const drawn = [main, ...main.also].map((g, i) => {
+        const id = i ? `pitva-${m.id}-${i}` : `pitva-${m.id}`
+        const boost = on && (g.swell || !Object.keys(g.act).length) ? pose : 0
+        const key = `${medial}|${boost.toFixed(3)}|${m.deps.map((j) => a[j].toFixed(2)).join()}`
+        let cached = shapes.get(id)
+        if (cached?.key !== key) shapes.set(id, (cached = { key, q: shape(g, a, boost) }))
+        return { id, q: cached.q }
+      })
+      const stretched = moving && !on && drawn[0].q.ratio > 1.05
       const c = PAL[on ? 'sel' : stretched ? 'str' : (depth(m, medial) as 1 | 2 | 3)]
-      if (on) anchor = drawn[0].c
-      const g = `<g class="mus" data-id="${m.id}" opacity="${sel && moving && !on && !stretched ? 0.38 : 1}">${drawn
-        .map((q, i) => belly(q, i ? `pitva-${m.id}-${i}` : `pitva-${m.id}`, c, on))
-        .join('')}</g>`
-      if (m.under && !on && !medial) under += g
-      else h += g
+      if (on) anchor = drawn[0].q.c
+      const html = drawn.map((x) => belly(x.q, x.id, c, on)).join('')
+      items.push({
+        key: m.id, id: m.id, z: zone(m, medial), l: depth(m, medial),
+        // svaly ze sousední oblasti, které do ní zasahují, výřez neroztahují
+        fit: on || region === 'all' || m.reg[0] === region,
+        faded: Boolean(sel && moving && !on && !stretched),
+        html: m.ghost ? `<g opacity=".62">${html}</g>` : html,
+      })
     }
-    const art = bones(a, under, medial) + h
-    svg.innerHTML = medial ? `<g transform="matrix(-1 0 0 1 ${MIRROR} 0)">${art}</g>` : art
-    // oddálí pohled, aby pohybující se noha zůstala celá vidět
-    const r = svg.getBBox()
-    const x0 = Math.min(BASE.x, r.x - 4), x1 = Math.max(BASE.x + BASE.w, r.x + r.width + 4)
-    const y0 = Math.min(BASE.y, r.y - 4), y1 = Math.max(BASE.y + BASE.h, r.y + r.height + 4)
+    // vzadu nižší vrstva kostry a hlubší sval; vybraný sval před ostatními ve své hloubce
+    items.sort((x, y) => x.z - y.z || y.l - x.l || Number(x.key === sel) - Number(y.key === sel))
+    const mirror = base.x * 2 + base.w
+    if (medial) art.setAttribute('transform', `matrix(-1 0 0 1 ${mirror} 0)`)
+    else art.removeAttribute('transform')
+    svg.querySelector('.lab')?.remove()
+    sync(items)
+    // oddálí pohled, aby pohybující se část zůstala celá vidět
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+    for (const it of items) {
+      if (!it.fit) continue
+      const r = nodes.get(it.key)!.el.getBBox()
+      if (!r.width) continue
+      x0 = Math.min(x0, r.x - 4)
+      y0 = Math.min(y0, r.y - 4)
+      x1 = Math.max(x1, r.x + r.width + 4)
+      y1 = Math.max(y1, r.y + r.height + 4)
+    }
+    if (medial) [x0, x1] = [mirror - x1, mirror - x0]
+    x0 = Math.min(base.x, x0)
+    y0 = Math.min(base.y, y0)
+    x1 = Math.max(base.x + base.w, x1)
+    y1 = Math.max(base.y + base.h, y1)
     fit = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
-    tip = S && anchor ? [S, medial ? [MIRROR - anchor[0], anchor[1]] : anchor] : null
+    tip = S && anchor ? [S, medial ? [mirror - anchor[0], anchor[1]] : anchor] : null
     frame()
-    const word = (k: Joint, name: string, flex: number) => (Math.abs(a[k]) < 1 ? null : `${name}: ${a[k] * flex > 0 ? 'ohnutí' : 'natažení'}`)
-    onAngles(S?.note && pose > 0.02 ? S.note : [word('hip', 'Kyčel', 1), word('stifle', 'Koleno', -1), word('hock', 'Hlezno', 1)].filter(Boolean).join(' · '))
+    const words = WORDS.filter(([k]) => Math.abs(a[k]) >= 1).map(([k, name, plus, minus]) => `${name}: ${a[k] > 0 ? plus : minus}`)
+    onAngles(S?.note && moving ? S.note : words.join(' · '))
   }
 
   /** nastaví výřez podle přiblížení a umístí do něj popisek (kresbu nepřekresluje) */
@@ -111,11 +193,11 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
       x = fit.x + fit.w / 2 - W / s / 2
       y = fit.y + fit.h / 2 - H / s / 2
     } else {
-      s = Math.min(W / BASE.w, H / BASE.h) * zoom
+      s = Math.min(W / base.w, H / base.h) * zoom
       // posunem se nedá odjet mimo kresbu
       const keep = (size: number, lo: number, len: number, c: number) => (size >= len ? lo + len / 2 : clamp(c, lo + size / 2, lo + len - size / 2))
-      cx = keep(W / s, BASE.x, BASE.w, cx)
-      cy = keep(H / s, BASE.y, BASE.h, cy)
+      cx = keep(W / s, base.x, base.w, cx)
+      cy = keep(H / s, base.y, base.h, cy)
       x = cx - W / s / 2
       y = cy - H / s / 2
     }
@@ -136,7 +218,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
   function zoomTo(z: number, [px, py]: XY, x: number, y: number) {
     const r = svg.getBoundingClientRect()
     zoom = z < 1.02 ? 1 : Math.min(MAX_ZOOM, z)
-    const s = Math.min(r.width / BASE.w, r.height / BASE.h) * zoom
+    const s = Math.min(r.width / base.w, r.height / base.h) * zoom
     cx = px - (x - r.left - r.width / 2) / s
     cy = py - (y - r.top - r.height / 2) / s
     frame()
@@ -282,14 +364,17 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
 
   return {
     show(next: Selection) {
-      if (next.sel !== sel || next.medial !== medial) {
+      const turned = next.medial !== medial || next.region !== region
+      if (next.sel !== sel || turned) {
         stop()
         sel = next.sel
         pose = 0
       }
-      // po otočení na druhou stranu začít zase od celé nohy
-      if (next.medial !== medial) zoom = 1
+      // po otočení nebo přechodu na jinou oblast začít zase od celého výřezu
+      if (turned) zoom = 1
       medial = next.medial
+      region = next.region
+      base = (medial && INSIDE[region]) || BOXES[region]
       removed = next.removed
       draw()
     },

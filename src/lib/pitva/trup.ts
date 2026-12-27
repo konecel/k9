@@ -1,0 +1,110 @@
+// Svaly trupu a ocasu. Zápis bodů viz muscles.ts. Pořadí = pořadí kreslení uvnitř vrstvy.
+import type { Belly, MuscleSource } from './muscles'
+import { curve, type XY } from './rig'
+import { RIBS } from './skeleton'
+
+/** bod v dané části délky žebra */
+const along = (rib: XY[], f: number): XY => {
+  const c = curve(rib)
+  return c[Math.round(f * (c.length - 1))]
+}
+/** mezižeberní prostory: pruh mezi sousedními žebry, o `inset` užší z každé strany */
+const spaces = (inset: number, top: number, end: number): Belly[] =>
+  RIBS.slice(1).map((next, i) => {
+    const edge = (rib: XY[], dx: number) => [top, top + (end - top) * .33, top + (end - top) * .66, end].map((f) => along(rib, f)).map(([x, y]) => `x${(x + dx).toFixed(0)},${y.toFixed(0)}`).join(' ')
+    return { a: edge(RIBS[i], inset), b: edge(next, -inset) }
+  })
+const external = spaces(3, .1, .97)
+const internal = spaces(5, .22, .99)
+
+const LIST: MuscleSource[] = [
+// ---------- uvnitř (pod kostrou) ----------
+{id:'dia',seg:1,lat:'diaphragma',l:3,under:true,act:{air:6},swell:1,bk:.35,hatch:12,
+ a:'x-26,128 y-92,180 y-146,290 x-132,398',b:'x-6,146 y-42,222 y-70,300 x-104,406',
+ z:'bederní obratle, žeberní oblouk a hrudní kost',u:'šlašitý střed bránice',f:'Hlavní vdechový sval: při stahu se klenba oploští a plíce nasají vzduch.'},
+{id:'ql',lat:'m. quadratus lumborum',l:3,under:true,act:{back:3},swell:1,bk:.5,
+ a:'x-100,128 x-20,132 x80,140 p172,140',b:'x-92,148 x-20,158 x80,162 p178,160',
+ z:'poslední hrudní obratle a poslední žebra',u:'křídlo kosti kyčelní a křížová kost',f:'Stabilizuje bederní páteř.',note:'Hlavně stabilizuje bedra.'},
+{id:'psmi',lat:'m. psoas minor',l:3,under:true,act:{back:9},swell:1,bk:.6,
+ a:'x-72,126 x20,146 x100,164 p168,182',b:'x-66,142 x20,166 x100,182 p162,198',ten:['p192,192 p214,194'],w0:8,w1:3,
+ z:'těla posledních hrudních a prvních bederních obratlů',u:'kost kyčelní před kloubní jamkou',f:'Ohýbá bedra a podsazuje pánev.'},
+// ---------- hluboká vrstva ----------
+{id:'multi',seg:1,reg:['tr','hl'],lat:'mm. multifidi',l:3,act:{back:-5},swell:1,bk:.4,hatch:52,
+ a:'p224,112 x100,102 x-50,100 x-180,100 x-270,104 x-340,138 n-384,138 n-416,104 n-444,58',
+ b:'p220,134 x100,126 x-50,124 x-180,124 x-270,130 x-336,162 n-376,166 n-406,134 n-434,80',
+ z:'bradavkové a příčné výběžky obratlů',u:'trny obratlů o jeden až několik dopředu',f:'Krátké svaly podél celé páteře: stabilizují obratle, natahují a lehce otáčejí páteř.'},
+{id:'spin',seg:1,reg:['tr','hl'],lat:'m. spinalis et semispinalis thoracis et cervicis',l:3,act:{back:-7},swell:1,bk:.4,
+ a:'x-40,92 x-130,84 x-220,72 x-292,66 x-340,112 n-388,120 n-422,86',b:'x-40,106 x-130,108 x-220,108 x-292,120 x-336,152 n-382,146 n-414,110',
+ z:'trny bederních a zadních hrudních obratlů',u:'trny předních hrudních a krčních obratlů',f:'Natahuje hrudní a krční páteř.'},
+{id:'transv',lat:'m. transversus abdominis',l:3,under:true,act:{air:-5},swell:1,bk:.12,hatch:92,
+ a:'x-108,268 x-60,176 x20,144 p110,136 p156,142',b:'x-118,384 x-50,356 x10,296 x80,244 p160,218',
+ apo:'x-112,372 x-90,408 x-40,362 x20,300 x80,252 p140,226 p168,214 x90,228 x20,272 x-60,344',
+ z:'vnitřní plocha posledních žeber a příčné výběžky bederních obratlů',u:'linea alba',f:'Nejhlubší břišní sval: stahuje břicho, pomáhá při výdechu a stabilizuje bedra.'},
+{id:'iint',lat:'mm. intercostales interni',l:3,act:{air:-6},swell:1,bk:.2,hatch:122,
+ a:internal[0].a,b:internal[0].b,also:internal.slice(1),
+ z:'přední okraj žebra',u:'zadní okraj předchozího žebra',f:'Vnitřní mezižeberní svaly stahují žebra k sobě při výdechu.'},
+{id:'rthor',lat:'m. rectus thoracis',l:3,act:{air:4},swell:1,
+ a:'x-328,246 x-304,288 x-274,328 x-254,346',b:'x-340,262 x-318,300 x-290,340 x-268,360',
+ z:'první žebro',u:'chrupavky 2.–4. žebra a hrudní kost',f:'Pomocný vdechový sval.'},
+{id:'retr',lat:'m. retractor costae',l:3,act:{air:-4},swell:1,
+ a:'x10,148 x-6,200 x-22,240',b:'x26,156 x10,210 x-12,252',
+ z:'příčné výběžky prvních bederních obratlů',u:'poslední žebro',f:'Táhne poslední žebro dozadu.'},
+{id:'cocc',lat:'m. coccygeus',l:3,act:{tail:10},swell:1,
+ a:'p316,186 p316,160 q322,140',b:'p344,190 p348,168 q356,150',
+ z:'sedací trn',u:'první ocasní obratle',f:'Tiskne ocas dolů nebo do strany; tvoří pánevní dno.'},
+{id:'lani',med:2,lat:'m. levator ani',l:3,act:{tail:6},swell:1,
+ a:'p320,208 p340,184 q362,166',b:'p398,198 p396,182 q398,172',
+ z:'pánevní dno (kost kyčelní a stydká)',u:'ocasní obratle za kostrčním svalem',f:'Drží pánevní dno, tlačí ocas dolů a pomáhá při kálení.',note:'Tvoří pánevní dno a svírá ho. Z boku to skoro není vidět.'},
+// ---------- střední vrstva ----------
+{id:'oint',lat:'m. obliquus internus abdominis',l:2,act:{back:6,air:-3},swell:1,bk:.15,hatch:146,
+ a:'p172,108 x98,128 x34,180 x-12,262',b:'p188,138 p184,186 p170,218',ic:'x-40,322 x6,296 x76,246 p128,222',
+ apo:'x-52,334 x-72,400 x-30,352 x20,298 x80,250 p140,224 p172,214 p160,206 x92,222 x20,272',
+ z:'hrbol kyčelní kosti a bederní povázka',u:'poslední žebro a linea alba',f:'Břišní lis: stahuje břicho, ohýbá hřbet a ukloní trup na svou stranu.'},
+{id:'rabd',lat:'m. rectus abdominis',l:2,act:{back:11},swell:1,bk:.3,
+ a:'x-264,360 x-222,372 x-189,379',b:'x-256,381 x-224,393 x-187,402',
+ also:[{a:'x-186,379 x-150,386 x-111,384',b:'x-184,403 x-148,409 x-109,410'},{a:'x-108,384 x-74,368 x-45,340',b:'x-106,410 x-66,391 x-35,355'},
+  {a:'x-43,338 x-10,303 x25,272',b:'x-33,354 x2,320 x35,288'},{a:'x27,270 x64,243 x99,223',b:'x37,285 x72,258 x107,237'},{a:'x101,221 p136,211 p172,213',b:'x109,236 p140,226 p178,231'}],
+ z:'hrudní kost a chrupavky prvních žeber',u:'hřeben stydké kosti',f:'Ohýbá hřbet a nese vnitřnosti. Šlachové vložky ho dělí na úseky.'},
+{id:'iext',lat:'mm. intercostales externi',l:2,act:{air:7},swell:1,bk:.2,hatch:56,
+ a:external[0].a,b:external[0].b,also:external.slice(1),
+ z:'zadní okraj žebra',u:'přední okraj následujícího žebra',f:'Zevní mezižeberní svaly zvedají žebra: pomáhají bránici při nádechu.'},
+{id:'scal',reg:['tr','hl'],lat:'mm. scaleni',l:2,act:{air:3,neck:-9},swell:1,
+ a:'n-422,130 n-394,168 x-340,194 x-290,226 x-238,252',b:'n-408,154 n-378,196 x-338,228 x-300,258 x-244,276',
+ also:{a:'n-384,166 x-352,206 x-326,244',b:'n-372,182 x-344,218 x-328,258'},
+ z:'příčné výběžky 4.–7. krčního obratle',u:'první až devátá žebra',f:'Táhnou žebra dopředu při nádechu; když jsou žebra pevná, ohýbají krk dolů nebo do strany.'},
+{id:'ilioc',seg:1,lat:'m. iliocostalis',l:2,act:{back:-6},swell:1,bk:.4,hatch:154,
+ a:'p176,112 x100,124 x0,132 x-90,140 x-190,148 x-276,156 x-336,170',b:'p186,134 x100,144 x0,156 x-90,172 x-190,184 x-276,188 x-330,192',
+ z:'kost kyčelní a žebra',u:'žebra ležící dopředu a 7. krční obratel',f:'Natahuje páteř, ukloní ji do strany a fixuje žebra.'},
+{id:'longi',seg:1,lat:'m. longissimus thoracis et lumborum',l:2,act:{back:-11},swell:1,bk:.4,
+ a:'p178,92 x100,84 x0,90 x-90,98 x-190,102 x-280,112 x-350,138',b:'p192,126 x100,138 x0,136 x-90,142 x-190,146 x-280,156 x-344,170',oc:'p196,108',
+ apo:'x-200,86 x-90,84 x0,82 x100,76 p170,80 p180,96 x100,104 x0,108 x-90,108 x-190,106',af:['x-180,96 x-130,86','x-100,104 x-40,84','x-10,106 x60,80','x80,102 p150,78'],
+ z:'hřeben kosti kyčelní a trny bederních a hrudních obratlů',u:'příčné výběžky obratlů a žebra až po krk',f:'Nejsilnější natahovač páteře; při stahu jen na jedné straně ji ukloní.'},
+{id:'sacd',lat:'m. sacrocaudalis dorsalis',l:2,act:{tail:-24},swell:1,
+ a:'p212,102 p262,108 q322,126 q382,148 q448,180',b:'p216,118 p264,124 q320,142 q380,162 q446,186',
+ z:'bederní obratle a křížová kost',u:'ocasní obratle shora',f:'Zvedá ocas.'},
+{id:'sacv',lat:'m. sacrocaudalis ventralis',l:2,act:{tail:22},swell:1,
+ a:'p236,140 p300,148 q360,161 q412,177 q448,189',b:'p240,156 p300,163 q356,174 q406,187 q444,194',
+ z:'spodní strana křížové kosti',u:'ocasní obratle zespodu',f:'Sklápí ocas.'},
+// ---------- povrch ----------
+{id:'sdcr',lat:'m. serratus dorsalis cranialis',l:1,act:{air:5},swell:1,bk:.15,hatch:52,
+ a:'x-272,104 x-254,146 x-236,184',b:'x-118,96 x-100,132 x-86,172',oc:'x-196,88',
+ ic:'x-222,176 x-208,194 x-192,176 x-178,194 x-162,174 x-148,192 x-132,172 x-116,186',
+ apo:'x-280,80 x-200,76 x-112,82 x-104,108 x-190,112 x-272,116',
+ z:'povázka hřbetu (střední čára)',u:'2.–10. žebro',f:'Táhne žebra dopředu: pomáhá při nádechu.'},
+{id:'sdca',lat:'m. serratus dorsalis caudalis',l:1,act:{air:-5},swell:1,bk:.15,hatch:124,
+ a:'x-66,100 x-78,138 x-94,178',b:'x10,98 x-2,142 x-18,192',oc:'x-28,92',ic:'x-82,198 x-70,186 x-54,200 x-40,190 x-28,200',
+ z:'hrudní a bederní povázka',u:'11.–13. žebro',f:'Táhne poslední žebra dozadu: pomáhá při výdechu.'},
+{id:'oext',lat:'m. obliquus externus abdominis',l:1,act:{back:8,air:-3},swell:1,bk:.1,hatch:36,
+ a:'x-236,258 x-206,316 x-158,372',b:'x-6,128 x80,142 p148,178 p186,222',oc:'x-66,158 x-150,196',ic:'x-92,370 x-24,300 x56,244 p132,212',
+ apo:'x-156,372 x-128,398 x-96,404 x-56,372 x-14,328 x24,292 x74,252 p130,226 p188,222 p140,200 x60,236 x-28,298 x-96,366',
+ af:['x-130,386 x-92,372','x-80,390 x-40,336','x-20,324 x30,272','x50,262 p130,214'],
+ z:'4./5. až 13. žebro a hrudní a bederní povázka',u:'linea alba a stydká kost',f:'Břišní lis: stahuje břicho, ohýbá hřbet, ukloní trup a pomáhá při výdechu.'},
+{id:'sphani',lat:'m. sphincter ani externus',l:1,act:{},swell:1,
+ a:'p412,182 p418,195 p416,208',b:'p424,184 p431,197 p428,210',
+ z:'ocasní povázka',u:'obepíná řitní otvor',f:'Svírá řitní otvor.',note:'Svírá řitní otvor.'},
+{id:'cutr',lat:'m. cutaneus trunci',l:1,ghost:1,act:{},swell:1,bk:.08,hatch:14,
+ a:'x-282,104 x-120,92 x40,96 p160,128',b:'x-262,262 x-170,378 x-40,336 x50,262 p128,214',
+ z:'povázka hýždí a hřbetu',u:'kůže a podpaží',f:'Škube kůží (odhání hmyz). Jeho reflex se vyšetřuje při potížích s páteří.',note:'Hýbe jen kůží.'},
+]
+
+export const TRUP: MuscleSource[] = LIST.map((m) => ({ reg: ['tr'], ...m }))
