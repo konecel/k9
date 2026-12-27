@@ -323,6 +323,7 @@ function addPimples(n, must) {
 }
 // z vymačkaného beďaru zůstane jen jizva
 function addScar(p) {
+  if (p.scar <= 0) return;
   state.scars.push({ x: p.x, y: p.y, size: pr(p) / R, scar: p.scar, scarShape: p.scarShape, lift: p.lift, healed: 0 });
   if (state.scars.length > 24) state.scars.shift();
 }
@@ -346,7 +347,8 @@ function newDay() {
       const q = makePimple('pus', p.x, p.y); q.oldScar = p.scar; keep.push(q); addScar(p); inflamed++;
     } else addScar(p);
   }
-  state.scars.forEach(c => c.healed = 0);
+  state.scars.forEach(c => { c.healed = 0; c.told = false; });
+  state.pimples.forEach(p => { p.healed = 0; p.told = false; });
   state.pimples = keep; state.boss = false; state.day = today();
   addPimples(keep.length + 2 + Math.floor(rand(0, 3)), []);
   setTimeout(() => toast(inflamed ? `Přes noc se zanítilo ranek: ${inflamed}. A vyrostly nové!` : 'Přes noc vyrostly nové beďary!', 3500), 100);
@@ -354,7 +356,7 @@ function newDay() {
 }
 function stash() { state.places[state.place] = { pimples: state.pimples, scars: state.scars, day: state.day, boss: state.boss }; }
 function cleanScreen() {
-  sctx.clearRect(0, 0, W, H); drops = []; lens = []; state.irr = 0; release(); strip = null; state.scabHint = false;
+  sctx.clearRect(0, 0, W, H); drops = []; lens = []; state.irr = 0; release(); strip = null; state.scabHint = false; smears = [];
   $('nextFloat').hidden = true; $('done').hidden = true;
 }
 function goPlace(name, fresh) {
@@ -599,15 +601,36 @@ function showStrip(plugs, caught) {
 }
 
 /* ---------- mast na jizvy ---------- */
-function cream(x, y, amount) {
-  for (const c of state.scars) {
-    if (Math.hypot(c.x * W - x, c.y * H - y) > R * 1.6) continue;
-    if (c.healed >= .35) { if (!c.told) { c.told = true; toast('Na dnešek stačí, zbytek zítra 🌙', 1800); } continue; }
-    c.healed += amount; c.scar -= amount;
-    if (!c.told2) { c.told2 = true; toast('Jizva se hojí…', 1200); }
-    if (c.scar < .15) { state.scars.splice(state.scars.indexOf(c), 1); state.score += 15; hud(); toast('Jizva zmizela! +15 ✨', 1800); return; }
+let smears = [], rubbed = 0;
+const DAILY = .9; // kolik jizvy se dá zahojit za den
+// jizvy z minula i čerstvé ranky; rub = délka tření v pixelech
+function cream(x, y, rub) {
+  smears.push({ x: x + rand(-8, 8), y: y + rand(-8, 8), r: rand(.45, .75) * R, a: 1, rot: rand(0, 3.14) });
+  if (smears.length > 50) smears.shift();
+  rubbed += rub;
+  if (rubbed > R * 2) { rubbed = 0; squelch(.1); vib(10); }
+  const near = (cx, cy) => Math.hypot(cx - x, cy - y) < R * 2;
+  const targets = [
+    ...state.scars.filter(c => near(c.x * W, c.y * H)),
+    ...state.pimples.filter(p => p.popped && !p.rest && p.scar > 0 && near(px(p), py(p))),
+  ];
+  for (const c of targets) {
+    if ((c.healed || 0) >= DAILY) { if (!c.told) { c.told = true; toast('Na dnešek stačí, zbytek zítra 🌙', 2000); } continue; }
+    const amount = rub / (R * 18);
+    c.healed = (c.healed || 0) + amount; c.scar -= amount;
+    if (c.popped !== undefined) { c.bead = 0; c.scab = 0; c.peel = 0; c.heal = 0; c.clean = true; c.age = Math.max(c.age, 14); }
+    if (c.scar < .15) {
+      c.scar = 0; state.score += 15; hud(); vib(40); toast('Jizva zmizela! +15 ✨', 1800);
+      const i = state.scars.indexOf(c); if (i >= 0) state.scars.splice(i, 1);
+    }
   }
-  for (const p of state.pimples) if (p.popped && !p.rest && Math.hypot(px(p) - x, py(p) - y) < R * 1.6) p.scar = Math.max(.15, p.scar - amount * .5);
+}
+function drawSmears() {
+  for (const m of smears) {
+    ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(m.rot); ctx.scale(1.4, .7);
+    glow(0, 0, m.r, `rgba(255,255,255,${m.a * .55})`, 'rgba(255,255,255,0)');
+    ctx.restore();
+  }
 }
 
 /* ---------- sklenice ---------- */
@@ -672,7 +695,7 @@ function start() {
   if (!f) return release();
   const t = state.tool;
   if (t === 'pad') return wipe(f.x, f.y);
-  if (t === 'cream') return cream(f.x, f.y, .04);
+  if (t === 'cream') return cream(f.x, f.y, R * 1.5);
   if (t === 'tweezers') return tweezerStart(f);
   if (t === 'strip') return stripStart(f);
   const p = find(f.x, f.y, false) || find(f.x, f.y, true);
@@ -716,9 +739,10 @@ function down(e) {
 }
 function move(e) {
   if (!pointers.has(e.pointerId)) return;
+  const prev = pointers.get(e.pointerId);
   pointers.set(e.pointerId, pos(e));
   if (state.tool === 'pad') wipe(e.clientX, e.clientY);
-  if (state.tool === 'cream') cream(e.clientX, e.clientY, .006);
+  if (state.tool === 'cream') cream(e.clientX, e.clientY, Math.min(Math.hypot(e.clientX - prev.x, e.clientY - prev.y), R));
   if (grab && grab.kind === 'tw') tweezerMove(e.clientX, e.clientY);
   if (grab && grab.kind === 'strip') { grab.x = e.clientX; grab.y = e.clientY; stripPulled(grab.base + Math.hypot(grab.x - grab.sx, grab.y - grab.sy) / (R * 6)); }
 }
@@ -783,6 +807,10 @@ function update(dt) {
     else if (grab && grab.kind === 'strip') stripPulled(strip.peel + dt * .15);
   }
   for (const p of state.pimples) if (p.geyser > 0) geyser(p, dt);
+  const held = focusPoint();
+  if (held && state.tool === 'cream') cream(held.x, held.y, dt * R * 5);
+  for (const m of smears) m.a -= dt * .5;
+  smears = smears.filter(m => m.a > 0);
   if (act) {
     const { p } = act, f = focusPoint();
     if (!f || (p.popped && !act.after)) release();
@@ -903,6 +931,7 @@ function blobPath(x, y, r, shape) {
 }
 // důlek po beďaru: tmavý okraj, propadlý světlý střed a lesklá hrana
 function drawScar(p, x, y, r) {
+  if (p.scar <= 0) return;
   const k = p.scar, R0 = r * (.42 + k * .34);
   glow(x, y, R0 * 2, `rgba(150,50,75,${.3 + k * .2})`, 'rgba(150,50,75,0)');
   blobPath(x, y, R0, p.scarShape); ctx.fillStyle = `rgba(140,45,60,${clamp(.45 + k * .3, 0, .9)})`; ctx.fill();
@@ -1072,6 +1101,7 @@ function scene(time, zoomed) {
   for (const c of state.scars) drawScar(c, c.x * W, c.y * H, c.size * R);
   for (const p of state.pimples) drawPimple(p, time);
   drawStrip();
+  drawSmears();
   if (act && state.tool !== 'compress') { // záhyby od stisku
     const x = px(act.p), y = py(act.p), r = pr(act.p);
     ctx.strokeStyle = `rgba(120,45,35,${act.p.p * .55})`; ctx.lineWidth = 2;
