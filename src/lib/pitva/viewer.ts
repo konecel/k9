@@ -80,7 +80,6 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
 
   /** jedno bříško: povázka, šlachy, objem, obrys a vlákna */
   function belly(q: ReturnType<typeof shape>, id: string, c: string[], on: boolean) {
-    const wide = Math.hypot(+q.g[2] - +q.g[0], +q.g[3] - +q.g[1])
     // čára po obrysu, ořízlá dovnitř; posunutá stíní nebo nasvěcuje jen jednu stranu
     const edge = (color: string, width: number, op: number, dx = 0, dy = 0) => `<path d="${q.outline}"${dx || dy ? ` transform="translate(${dx} ${dy})"` : ''} stroke="${color}" stroke-width="${width}" stroke-opacity="${op}"/>`
     const shade = (dx: number, dy: number, op: number) => `<path d="${q.outline}" transform="translate(${dx} ${dy})" fill="#14030a" opacity="${op}" pointer-events="none"/>`
@@ -93,7 +92,6 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
         <g fill="none" clip-path="url(#c-${id})" stroke-linecap="round">
           ${edge('#2a0405', 14, .12)}${edge('#2a0405', 7, .17)}${edge('#2a0405', 2.6, .2)}
           ${edge('#1d0208', 9, .2, -3.5, -4.5)}${edge('#ffc9b2', 5, .17, 3, 4)}
-          ${wide < 70 ? `<path d="${q.line}" stroke="#ff9278" stroke-width="${(wide * .36).toFixed(1)}" stroke-opacity=".1" stroke-linecap="butt"/><path d="${q.line}" stroke="#ffc9b8" stroke-width="${(wide * .14).toFixed(1)}" stroke-opacity=".1" stroke-linecap="butt"/>` : ''}
           <path d="${q.light}" stroke="#ffd5c6" stroke-width=".8" stroke-opacity=".34"/>
           <path d="${q.light}" transform="translate(1.4 1.7)" stroke="#ffd5c6" stroke-width=".4" stroke-opacity=".22"/>
           <path d="${q.dark}" stroke="#3d0507" stroke-width=".9" stroke-opacity=".38"/>
