@@ -137,7 +137,8 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
       const drawn = [main, ...main.also].map((g, i) => {
         const id = i ? `pitva-${m.id}-${i}` : `pitva-${m.id}`
         const boost = on && (g.swell || !Object.keys(g.act).length) ? pose : 0
-        const key = `${medial}|${boost.toFixed(3)}|${m.deps.map((j) => a[j].toFixed(2)).join()}`
+        // přesné hodnoty: po doběhnutí animace nesmí zůstat kresba z předposledního snímku
+        const key = `${medial}|${boost}|${m.deps.map((j) => a[j]).join()}`
         let cached = shapes.get(id)
         if (cached?.key !== key) shapes.set(id, (cached = { key, q: shape(g, a, boost) }))
         return { id, q: cached.q }

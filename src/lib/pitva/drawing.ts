@@ -83,12 +83,15 @@ function cord(pts: XY[], w0: number, w1: number) {const c=curve(pts),acc=len(c),
   return d(side(1))+d(side(-1).reverse()).replace('M','L')+'Z'}
 // zaoblený konec mezi dvěma okraji
 const cap = (E: XY[], F: XY[], i: number, j: number, pts: XY[]) => pts.length?d(curve([E[j],E[i],...pts,F[i],F[j]]).slice(12,12*(pts.length+2)+1)).replace('M','L'):'';
-// vlákna plochého svalu: rovnoběžky pod úhlem deg přes celý obrys (ořízne je maska)
+// vlákna plochého svalu: rovnoběžky pod úhlem deg uvnitř obrysu pts (přesný tvar dořízne maska)
 function hatch(pts: XY[], deg: number, rnd: () => number, light: string[], dark: string[]) {
-  const c=Math.cos(deg*Math.PI/180),s=Math.sin(deg*Math.PI/180),U=pts.map(([x,y])=>x*c+y*s),V=pts.map(([x,y])=>y*c-x*s)
-  const u0=Math.min(...U),u1=Math.max(...U),v1=Math.max(...V)
+  const c=Math.cos(deg*Math.PI/180),s=Math.sin(deg*Math.PI/180),P=pts.map(([x,y]): XY=>[x*c+y*s,y*c-x*s]),V=P.map((p)=>p[1])
+  const v1=Math.max(...V)
   for(let v=Math.min(...V)+3,j=0;v<v1;v+=5.5+rnd()*2,j++){const wob=(rnd()-.5)*3
-    ;(j%2?light:dark).push(d(Array.from({length:9},(_,i): XY=>{const u=u0+(u1-u0)*i/8,w=v+wob*Math.sin(i*.8);return[u*c-w*s,u*s+w*c]})))}
+    // čára jen od okraje k okraji: delší by zbytečně zvětšovala výřez kresby
+    let u0=Infinity,u1=-Infinity
+    P.forEach(([au,av],i)=>{const[bu,bv]=P[(i+1)%P.length];if((av<v)!==(bv<v)){const u=au+(bu-au)*(v-av)/(bv-av);u0=Math.min(u0,u);u1=Math.max(u1,u)}})
+    if(u1>u0)(j%2?light:dark).push(d(Array.from({length:9},(_,i): XY=>{const u=u0+(u1-u0)*i/8,w=v+wob*Math.sin(i*.8);return[u*c-w*s,u*s+w*c]})))}
 }
 export function shape(m: Muscle, a: Angles, boost: number) {
   const{A,B,C,to,total}=spine(m,a);
@@ -102,7 +105,7 @@ export function shape(m: Muscle, a: Angles, boost: number) {
   const rnd=()=>(seed=seed*16807%2147483647)/2147483647,count=Math.max(4,Math.min(15,Math.round(w/3.6))),light: string[]=[],dark: string[]=[];
   for(let j=1;j<=count;j++){const v=(j+(rnd()-.5)*.7)/(count+1),i0=Math.floor(rnd()*N*.22),i1=N-Math.floor(rnd()*N*.22);
     (j%2?light:dark).push(d(X.slice(i0,i1).map((p,i)=>mix(p,Y[i0+i],v+.012*Math.sin((i0+i)*.22+j*2.1)))))}
-  if(m.hatch!==undefined){light.length=dark.length=0;hatch([...X,...Y],m.hatch,rnd,light,dark)}
+  if(m.hatch!==undefined){light.length=dark.length=0;hatch([...X,...Y.slice().reverse()],m.hatch,rnd,light,dark)}
   const T=m.ten.map(t=>posed(t,a)),w0=m.w0??9,w1=m.w1??2.8;
   const wide=(i: number)=>Math.hypot(X[i][0]-Y[i][0],X[i][1]-Y[i][1]);
   const cords=T.map((t,i)=>i?cord(t,w1,w1):cord([C[N-1],...t],Math.max(w1,Math.min(w0,wide(N-2)+2)),w1));
