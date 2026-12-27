@@ -108,7 +108,7 @@ export default function PitvaPage() {
               <p className="text-sm text-muted">{medial ? 'vnitřní strana' : muscle.ghost ? 'podkožní sval' : `${LAYER_NAME[muscle.l - 1]} vrstva`}</p>
               <dl className="my-2 grid grid-cols-[5.5rem_1fr] gap-x-2 gap-y-1 text-sm">
                 <dt className="text-muted">{marking && dot(SPOT.o)}Začátek</dt><dd>{muscle.z}</dd>
-                <dt className="text-muted">{marking && dot(SPOT.i)}Úpon</dt><dd>{muscle.u}</dd>
+                <dt className="text-muted">{marking && muscle.att!.i.length > 0 && dot(SPOT.i)}Úpon</dt><dd>{muscle.u}</dd>
                 <dt className="text-muted">Co dělá</dt><dd>{muscle.f}</dd>
               </dl>
               {muscle.att && (
@@ -121,7 +121,13 @@ export default function PitvaPage() {
                   Úpony na kostře
                 </button>
               )}
-              {marking && <p className="mb-2 text-xs text-muted">Kroužek nebo čárkovaná čára leží na druhé straně kosti. Místa jsou přibližná.</p>}
+              {marking && (
+                <p className="mb-2 text-xs text-muted">
+                  Kroužek nebo čárkovaná čára leží na druhé straně kosti.{' '}
+                  {muscle.att!.i.length === 0 && 'Úpon je v povázce, na kosti proto značku nemá. '}
+                  Místa jsou přibližná.
+                </p>
+              )}
             </>
           ) : (
             <>

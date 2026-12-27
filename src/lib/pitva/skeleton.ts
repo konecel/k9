@@ -28,7 +28,7 @@ const claw = (x: number, y: number) => `<path d="M${x} ${y}c-8 0-16 6-21 16c8-4 
 /** hrudní obratle: střed, sklon trnu a výška jeho vrcholu */
 const THORACIC: [number, number, number, number][] = [[-344,160,16,80],[-326,147,19,72],[-306,136,20,68],[-285,127,22,66],[-262,120,22,67],[-238,115,22,70],[-213,112,20,74],[-187,110,18,78],[-160,110,15,82],[-133,111,9,85],[-105,112,1,86],[-77,113,-4,87],[-49,113,-6,88]]
 /** konec kostěného žebra a konec jeho chrupavky (poslední žebro je volné) */
-const RIB_END: [number, number, number, number][] = [[-330,262,-322,284],[-306,292,-306,310],[-280,316,-285,336],[-253,336,-262,358],[-226,354,-240,374],[-198,366,-215,389],[-168,372,-195,397],[-136,372,-170,402],[-104,366,-150,405],[-76,352,-118,396],[-50,330,-94,383],[-28,304,-72,365],[-12,270,-6,283]]
+const RIB_END: [number, number, number, number][] = [[-330,262,-322,284],[-306,292,-306,310],[-280,316,-285,336],[-253,336,-262,358],[-226,354,-240,374],[-198,366,-215,389],[-168,372,-195,397],[-136,372,-170,402],[-104,366,-150,405],[-76,352,-96,378],[-50,330,-68,357],[-28,304,-40,327],[-12,270,-6,283]]
 /** průběh kostěné části i-tého žebra (od 0) */
 export const RIBS: XY[][] = RIB_END.map(([ex, ey], i) => {
   const hx = THORACIC[i][0], hy = THORACIC[i][1] + 10, bulge = 12 * Math.min(1, (i + 1) / 5)
@@ -36,20 +36,25 @@ export const RIBS: XY[][] = RIB_END.map(([ex, ey], i) => {
 })
 const STERNUM: XY[] = [[-336,270],[-322,284],[-306,310],[-285,336],[-262,358],[-240,374],[-215,389],[-195,397],[-170,402],[-150,405],[-122,409],[-94,411]]
 
+/** žeberní oblouk od hrudní kosti nahoru k 12. žebru */
+const ARCH: XY[] = [[-150,405],[-122,396],[-96,378],[-68,357],[-40,327]]
+
 const thick = (path: string, edge: string, fill: string, w: number) => line(path, edge, w, 1) + line(path, fill, w - 2.4, 1)
 
 function ribcage(a: Angles) {
   const at = (pts: XY[]) => d(curve(pts.map(([x, y]) => tr({ b: 'x', x, y, w: null }, a))))
   let h = ''
+  h += thick(at(ARCH), '#8aa9b4', '#d3e2e6', 8)
   RIB_END.forEach(([jx, jy, cx, cy], i) => {
     h += thick(at([[jx, jy], [(jx + cx) / 2 - 3, (jy + cy) / 2 + 3], [cx, cy]]), '#8aa9b4', '#d3e2e6', 7.6)
     h += thick(at(RIBS[i]), '#86704d', '#eadcb8', 9.4) + line(at(RIBS[i]), '#f8f0da', 2, .7)
   })
-  // chrupavky 10.–12. žebra se spojují do žeberního oblouku
   for (let i = 1; i < STERNUM.length; i++) {
     const [p, q] = [STERNUM[i - 1], STERNUM[i]]
-    h += thick(at([p, q]), '#8aa9b4', '#d3e2e6', 9) + thick(at([[p[0] + (q[0] - p[0]) * .18, p[1] + (q[1] - p[1]) * .18], [p[0] + (q[0] - p[0]) * .82, p[1] + (q[1] - p[1]) * .82]]), '#86704d', '#e6d5ab', 12)
+    h += thick(at([p, q]), '#8aa9b4', '#d3e2e6', 9) + thick(at([[p[0] + (q[0] - p[0]) * .07, p[1] + (q[1] - p[1]) * .07], [p[0] + (q[0] - p[0]) * .93, p[1] + (q[1] - p[1]) * .93]]), '#86704d', '#e6d5ab', 12)
   }
+  // mečovitá chrupavka
+  h += thick(at([STERNUM.at(-1)!, [-72, 413]]), '#8aa9b4', '#d3e2e6', 8)
   return h
 }
 
@@ -77,15 +82,23 @@ function cervical([x, y, r]: (typeof CERVICAL)[number], i: number) {
 }
 
 const SACRUM = 'M212 118L228 101C234 97 241 101 240 108C246 99 257 100 258 112C265 106 275 109 276 120C284 116 295 120 296 128L309 136C307 146 297 149 288 146L218 139Z'
-const TAIL = [[310,138,329,140],[332,141,351,143],[354,144,372,147],[375,148,392,153],[395,154,411,160],[414,162,428,169],[431,171,443,179],[446,182,456,191],[459,194,466,204]]
+/** ocasní obratle od kořene ke špičce: začátek a konec těla */
+const TAIL = [[310,138,329,140],[332,141,351,143],[354,144,372,147],[375,148,392,153],[395,154,411,160],[414,163,427,171],[430,174,441,184],[443,187,451,198],[453,201,459,213],[461,216,465,229],[466,233,469,246],[469,250,470,263],[470,267,469,280],[469,284,467,297],[466,301,462,313],[461,317,456,328],[455,332,450,342],[449,346,444,356],[443,360,439,369],[438,373,434,382]]
 
-/** bedra od 4. obratle, křížová kost a ocas: to, co drží pánevní končetinu */
+/** bedra od 4. obratle a křížová kost: to, co drží pánevní končetinu */
 function loin(a: Angles) {
   const back = (x: number) => turn(a.back * backShare(x), J.back)
   return [[96,113,5],[133,116,9],[170,122,13],[204,130,17]].map(([x, y, r]) => g(back(x), vert(x, y, r))).join('')
     + g(turn(a.back, J.back), B(SACRUM))
-    + g(`${turn(a.back, J.back)} ${turn(a.tail, J.tail)}`, TAIL.map(([x, y, c, e], i) => B(long(x, y, c, e, 13 - i, 8 - i * .6, 12 - i))).join(''))
 }
+
+/** ocas je zvlášť: když se hýbe, má zůstat ve výřezu */
+const tail = (a: Angles): Layer => ({
+  key: 'tail',
+  z: 0,
+  fit: Math.abs(a.tail) > 1,
+  html: g(`${turn(a.back, J.back)} ${turn(a.tail, J.tail)}`, TAIL.map(([x, y, c, e], i) => B(long(x, y, c, e, Math.max(4, 13 - i * .7), Math.max(2.2, 8 - i * .45), Math.max(3.5, 12 - i * .65)))).join('')),
+})
 
 function trunkSpine(a: Angles) {
   const back = (x: number) => turn(a.back * backShare(x), J.back)
@@ -110,15 +123,15 @@ function head(a: Angles) {
   const lower = B('M-502 46C-506 38-508 20-516 6C-524 2-534 6-540 18C-546 32-552 50-568 68C-600 74-650 76-690 76C-702 78-708 86-700 92C-690 98-660 98-630 100C-600 102-570 104-548 104C-532 104-520 100-512 94C-500 98-490 92-492 86C-500 80-498 70-496 60C-494 52-498 46-502 46Z')
     + line('M-518 14C-528 34-534 58-532 80C-520 86-508 88-496 86') + line('M-566 70C-548 84-540 92-536 103', undefined, 1, .5) + oval(-662, 87, 3, 2.4)
     + tooth('M-692 78C-696 70-694 62-689 58C-685 65-684 72-684 77Z') + [-672,-656,-640,-622,-604,-584].map((x, i) => tooth(`M${x} 77l${4 + i * .4} ${-6 - (i === 4 ? 4 : 0)}l${5 + i * .4} ${6 + (i === 4 ? 4 : 0)}Z`)).join('')
-  const tongue = '<path d="M-690 84C-668 74-640 80-612 78C-584 76-562 70-548 74C-562 88-600 90-640 90C-668 92-690 92-690 84Z" fill="#d98b8b" opacity=".85"/>'
-  const upper = B('M-712 50C-716 40-704 34-690 32C-668 30-650 24-632 16C-618 8-610-2-596-8C-584-14-566-18-546-18C-520-18-496-16-482-8C-472-2-470 10-478 16C-470 24-470 42-480 46C-486 50-494 46-496 54C-500 62-516 62-522 54C-530 52-542 56-552 62C-566 70-590 70-610 70C-640 72-680 74-704 68C-712 64-716 56-712 50Z')
+  const upper = B('M-712 50C-716 40-704 34-690 32C-668 30-650 24-632 16C-618 8-610-2-596-8C-584-14-566-18-546-18C-522-19-498-18-479-13C-468-10-463-3-470 2C-475 6-476 11-478 16C-470 24-470 42-480 46C-486 50-494 46-496 54C-500 62-516 62-522 54C-530 52-542 56-552 62C-566 70-590 70-610 70C-640 72-680 74-704 68C-712 64-716 56-712 50Z')
     + line('M-690 40C-664 42-636 40-612 46') + line('M-596-8C-590 6-590 16-594 30') + line('M-560-16C-540-6-516-6-492-6', undefined, 1.4, .6)
-    + oval(-574, 22, 19, 17, '#5b4a3a', .85) + line('M-594 12C-586 2-564 2-556 12', '#86704d', 3, 1) + oval(-618, 44, 2.6, 4)
+    + '<ellipse cx="-574" cy="22" rx="19" ry="17" fill="#7a6546" stroke="#86704d" stroke-width="2.4"/>' + oval(-618, 44, 2.6, 4)
     + ball(-500, 56, 9) + ball(-478, 36, 7) + oval(-498, 46, 3.4, 4)
     + tooth('M-697 68C-695 78-692 85-687 89C-685 82-685 74-686 68Z') + [-674,-658,-642,-624,-604,-584].map((x, i) => tooth(`M${x} 70l${5 + i * .4} ${7 + (i === 4 ? 5 : 0)}l${5 + i * .4} ${-7 - (i === 4 ? 5 : 0)}Z`)).join('')
-    + oval(-713, 45, 8, 7, '#3d3330', .9, -20)
-  const hyoid = line('M-505 58C-500 84-512 106-520 118C-512 120-496 122-488 128', '#cdbb90', 4.5, 1)
-  return g(skull, tongue + g(jaw, lower) + hyoid + upper)
+    + oval(-708, 46, 4, 6, '#5b4a3a', .85, -30)
+  // jazylka: řetízek drobných kůstek pod spodinou lebeční
+  const hyoid = [[-504,61,-508,87],[-508,88,-517,108],[-517,109,-521,121],[-520,122,-507,122],[-506,122,-490,129]].map(([x, y, c, e]) => B(long(x, y, c, e, 4.5, 2.6, 4.5), '#e6d5ab')).join('')
+  return g(skull, g(jaw, lower) + hyoid + upper)
 }
 const zygoma = (a: Angles) => g(`${turn(a.neck, J.neck)} ${turn(a.poll, J.poll)}`,
   B('M-600 38C-584 30-566 42-552 44C-534 46-518 34-502 38C-498 44-502 52-510 50C-524 48-536 58-554 58C-572 58-590 52-600 44Z') + line('M-570 52C-552 52-528 46-508 44', undefined, 1, .6))
@@ -136,7 +149,7 @@ const scapula = (medial: boolean) => B(SCAPULA) + cart('M-264 99C-224 84-172 96-
 const humerus = (medial: boolean) => B(HUMERUS)
   + (medial
     ? ball(-262, 256, 15) + line('M-280 240C-272 250-270 268-276 280') + oval(-146, 392, 7, 9, '#b39b6c', .9) + line('M-240 300C-216 322-196 348-178 366')
-    : line('M-290 252C-282 262-270 266-256 262') + line('M-270 272C-258 290-244 298-230 308', undefined, 2.2, .7) + ball(-154, 399, 11) + line('M-176 372C-166 380-162 388-164 398'))
+    : line('M-290 252C-282 262-270 266-256 262') + line('M-270 272C-258 290-244 298-230 308', undefined, 2.2, .7) + line('M-164 399a10 10 0 1 0 20 0a10 10 0 1 0-20 0', undefined, 1.1, .6) + oval(-154, 399, 3, 3, '#a9925f', .7) + line('M-176 372C-166 380-162 388-164 398'))
 const forearm = () => B(ULNA) + B(RADIUS) + line('M-170 420C-172 470-170 530-168 582', undefined, 1, .45) + line('M-146 424C-150 470-150 530-151 582', undefined, 1, .45)
   + cart('M-178 406C-170 400-160 402-156 408') + line('M-126 376C-130 384-138 388-138 398')
 const paw = () =>
@@ -155,20 +168,20 @@ function foreLimb(a: Angles, medial: boolean) {
 }
 
 // ---------- pánevní končetina ----------
-const HIP_BONE='M190 86C215 83 240 97 257 112C271 125 284 143 299 148C309 151 318 145 327 148C337 152 338 160 347 167C359 177 372 184 389 186C403 187 418 191 428 203C436 214 429 226 415 225C401 224 390 232 372 237C350 245 318 248 297 241C281 235 270 222 269 208C262 195 240 172 214 156C196 144 175 141 165 126C159 108 172 89 190 86Z'
+const HIP_BONE='M214 88C198 92 188 104 188 118C188 130 192 138 202 141C220 146 238 156 250 166C262 176 270 190 275 204C280 218 290 228 303 230C320 232 340 235 356 231C370 227 382 222 390 221C398 221 408 215 411 207C414 199 406 190 395 190C383 190 370 185 356 176C342 166 334 156 321 150C312 146 304 144 297 146C286 148 274 142 266 130C260 118 252 106 240 100C232 92 223 86 214 88Z'
 // ucpaný otvor
 const hole=()=>
-   oval(336,220,25,12,'#faf7f2',1,14)+line('M311 214C318 206 340 207 357 220C360 230 345 234 330 232',undefined,1.4)
+   oval(340,210,26,14,'#f3efe8',1,16)+line('M317 204C325 195 349 196 365 209C368 219 356 225 343 224',undefined,1.4)
 // zevnitř: kloubní plocha pro křížovou kost, obloukovitá čára a spona pánevní; kloubní jamka je na druhé straně
 const pelvisInner=()=>
    B(HIP_BONE)
-  +oval(204,121,27,15,'#c3ab7c',.55,34)+line('M184 110C196 112 214 122 224 134')
-  +line('M222 141C246 162 262 186 276 214',undefined,2,.55)+line('M300 239C326 246 358 241 386 231',undefined,3.5,.5)
-  +line('M322 156C340 176 372 196 420 209')+hole()
+  +oval(219,120,22,13,'#c3ab7c',.55,38)+line('M201 108C212 111 226 120 235 133')
+  +line('M234 139C252 160 266 184 278 212',undefined,2,.55)+line('M303 225C322 229 344 231 362 227',undefined,3.5,.5)
+  +line('M321 157C338 173 368 189 404 201')+hole()
 const pelvis=()=>
    B(HIP_BONE)
-  +line('M189 94C204 101 222 118 236 138C248 154 262 164 278 170')+line('M182 108C190 128 205 142 221 151')
-  +line('M194 91C178 98 170 110 171 124',undefined,3,.5)+line('M322 156C340 176 372 196 420 209')
+  +line('M206 95C219 102 234 118 246 137C256 153 268 163 281 169')+line('M197 110C205 129 217 142 232 151')
+  +line('M212 91C198 97 191 108 191 123',undefined,3,.5)+line('M321 157C338 173 368 189 404 201')
   +hole()
   +oval(298,178,20,20,'#a9925f',1)+oval(298,178,15,15,'#8c764c',.7)
 const femur=()=>
@@ -208,7 +221,7 @@ function hindLimb(a: Angles, medial: boolean) {
   const thigh = g(F + ' translate(298 178) rotate(15.2)', femur())
   // zvenku sedí hlavice v jamce na pánvi; zevnitř je pánev před stehenní kostí
   return (medial ? thigh + g(B0, pelvisInner()) : g(B0, pelvis()) + thigh + g(B0, line('M281 185C274 166 290 155 304 157C311 159 316 162 318 167', '#86704d', 3, .9)))
-    + lig(a, 'p303,142 p364,168 p420,203', 3)
+    + lig(a, 'p303,142 p355,167 p405,198', 3)
     + lig(a, 'k217,361 t229,382~.9 t243,401', 7)
     + g(T + ' translate(248 362) rotate(-36.4)', tibia(medial))
     + g(Mt, `<g transform="translate(366 522) rotate(6.5)">${tarsus()}</g>${toes()}`)
@@ -216,7 +229,7 @@ function hindLimb(a: Angles, medial: boolean) {
 }
 
 // ---------- obrys psa ----------
-const TOP = 'p72,82 p150,68 p232,83 p300,107 p352,119 q420,150~.5 q466,176 q485,213 q474,217 q448,190 q428,187~.5 p442,217'
+const TOP = 'p72,82 p150,68 p232,83 p300,107 p352,119 q416,146~.5 q453,170 q476,212 q484,262 q481,310 q470,350 q453,382 q439,394 q431,388 q439,361 q452,330 q460,295 q462,258 q462,226 q452,206 p440,212'
 const HIND = 'f437,262~.6 f408,330 t370,383~.35 t379,424 t387,466 m408,499 m398,524 m382,580 m373,640 m382,668 m370,698 m338,712 m300,713 m277,709 m289,692 m311,672 m331,640 m342,570 t336,524 t316,496 t270,450 t234,408 f205,376 f196,350 f180,300 f166,258~.5 f158,226~.2 p146,212'
 const PAW = 'r-123,500 r-133,570 c-126,596 c-138,618 c-146,660 c-134,690 c-148,713 c-180,714 c-214,713 c-228,702 c-220,688 c-198,668 c-188,620 r-190,575 r-198,490 r-204,425'
 const BELLY = 'x112,238 x70,263 x20,306 x-30,357 x-64,403 x-100,431 h-116,426~.5 r-116,450'
@@ -226,7 +239,7 @@ const NECK = 'n-446,8 n-418,38 n-384,58 x-344,60 x-300,54 x-250,60 x-180,72 x-10
 const SKIN = {
   whole: L([TOP, HIND, BELLY, PAW, FRONT, HEAD, NECK].join(' ')),
   /** jen samotná končetina pro pohled zevnitř */
-  hind: L('p72,82 p150,68 p232,83 p300,107 p352,119 q420,150~.5 q466,176 q485,213 q474,217 q448,190 q428,187~.5 p442,217 ' + HIND + ' p112,198 p74,207 p68,150'),
+  hind: L(TOP + ' ' + HIND + ' p112,198 p74,207 p68,150'),
   fore: L('s-292,108 s-240,80 s-180,80 s-122,108 s-108,170 h-102,280 h-90,372 r-111,440 ' + PAW + ' h-214,396 h-262,352 h-318,296 h-326,250 s-318,190'),
 }
 
@@ -240,11 +253,12 @@ export function skeleton(a: Angles, view: View, medial: boolean): Layer[] {
   }
   if (medial) {
     if (view === 'hk') return [skin, { key: 'fore', z: 10, html: foreLimb(a, true), fit: true }]
-    return [skin, { key: 'loin', z: 0, html: loin(a) }, { key: 'hind', z: 10, html: hindLimb(a, true), fit: true }]
+    return [skin, { key: 'loin', z: 0, html: loin(a) }, tail(a), { key: 'hind', z: 10, html: hindLimb(a, true), fit: true }]
   }
   const layers: Layer[] = [
     skin,
     { key: 'axial', z: 0, html: trunkSpine(a) + loin(a) + neckBones(a) + head(a) },
+    tail(a),
     { key: 'zygoma', z: 6, html: zygoma(a) },
   ]
   // v pohledu na trup jsou končetiny odklopené, aby bylo vidět pod ně

@@ -16,7 +16,7 @@ interface Box { x: number; y: number; w: number; h: number }
 const BOXES: Record<View, Box> = {
   all: { x: -738, y: -112, w: 1232, h: 838 },
   hl: { x: -736, y: -112, w: 470, h: 480 },
-  tr: { x: -370, y: 40, w: 850, h: 420 },
+  tr: { x: -370, y: 40, w: 868, h: 420 },
   hk: { x: -505, y: -40, w: 600, h: 766 },
   pk: { x: 62, y: 46, w: 434, h: 674 },
 }
@@ -130,7 +130,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
   /** začátek a úpon na kostře; na odvrácené straně kosti čárkovaně */
   function spots(m: Muscle, a: Angles) {
     return (['o', 'i'] as const).map((end) => m.att![end].map((s) => {
-      const d = spotPath(s, a), c = SPOT[end], hidden = s.medial !== medial
+      const d = spotPath(s, a), c = SPOT[end], hidden = !s.both && s.medial !== medial
       const w = s.pts.length === 1 ? 13 : s.area ? 2 : 6
       const line = (color: string, width: number, dash = '') => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"${dash}/>`
       return (s.area ? `<path d="${d}" fill="${c}" fill-opacity="${hidden ? 0.22 : 0.5}"/>` : '')
@@ -175,7 +175,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
         html: m.ghost ? `<g opacity=".62">${html}</g>` : html,
       })
     }
-    if (marking) items.push({ key: 'spots', z: 40, l: 0, fit: true, html: `<g pointer-events="none">${spots(S!, a)}</g>` })
+    if (marking) items.push({ key: 'spots', z: 40, l: 0, fit: true, html: `<g class="marks" pointer-events="none">${spots(S!, a)}</g>` })
     // vzadu nižší vrstva kostry a hlubší sval; vybraný sval před ostatními ve své hloubce
     items.sort((x, y) => x.z - y.z || y.l - x.l || Number(x.key === sel) - Number(y.key === sel))
     const mirror = base.x * 2 + base.w
@@ -256,8 +256,18 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
     // zrcadlení mění jen x, výška svalu pro umístění popisku zůstává
     const bb = svg.querySelector<SVGPathElement>(`.mus[data-id="${m.id}"] .belly`)!.getBBox()
     const up = bb.y - H - 8 * k, down = bb.y + bb.height + 8 * k
-    const bx = Math.max(vx + 3 * k, Math.min(vx + vw - W - 3 * k, ax - W / 2))
-    const by = up >= vy + 3 * k ? up : down + H <= vy + vh - 3 * k ? down : vy + 3 * k
+    const left = vx + 3 * k, right = vx + vw - W - 3 * k, top = vy + 3 * k, bottom = vy + vh - H - 3 * k
+    let bx = Math.max(left, Math.min(right, ax - W / 2))
+    let by = up >= top ? up : down <= bottom ? down : top
+    // popisek nesmí zakrýt značky začátku a úponu; značky jsou v kresbě, na vnitřní straně zrcadlené
+    const marks = Array.from(svg.querySelectorAll<SVGPathElement>('.marks path'), (p) => {
+      const r = p.getBBox()
+      return { x: medial ? base.x * 2 + base.w - r.x - r.width : r.x, y: r.y, w: r.width, h: r.height }
+    })
+    const free = (x: number, y: number) => marks.every((r) => x > r.x + r.w + 9 * k || x + W < r.x - 9 * k || y > r.y + r.h + 9 * k || y + H < r.y - 9 * k)
+    const place = [by, up, down, top, bottom].flatMap((y) => [bx, left, right].map((x): XY => [x, y]))
+      .find(([x, y]) => y >= top && y <= bottom && free(x, y))
+    if (place) [bx, by] = place
     const set = (el: Element, o: Record<string, number>) => {
       for (const n in o) el.setAttribute(n, String(o[n]))
     }

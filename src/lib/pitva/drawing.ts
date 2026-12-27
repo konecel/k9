@@ -5,8 +5,8 @@ import { SOURCE, type Belly, type MuscleSource, type Region } from './muscles'
 export type { Angles, Pt, XY }
 
 /** jedno místo začátku nebo úponu na kostře */
-export interface Spot { pts: Pt[]; area: boolean; medial: boolean }
-const spot = (s: string): Spot => ({ pts: L(s.replace(/^\*/, '').replace(/ ?Z$/, '')), area: s.endsWith('Z'), medial: s.startsWith('*') })
+export interface Spot { pts: Pt[]; area: boolean; medial: boolean; both: boolean }
+const spot = (s: string): Spot => ({ pts: L(s.replace(/^[*+]/, '').replace(/ ?Z$/, '')), area: s.endsWith('Z'), medial: s.startsWith('*'), both: s.startsWith('+') })
 
 export interface Muscle extends Omit<MuscleSource, 'a' | 'b' | 'oc' | 'ic' | 'to' | 'ten' | 'apo' | 'af' | 'ax' | 'sep' | 'inner' | 'also' | 'reg' | 'att'> {
   reg: Region[]
