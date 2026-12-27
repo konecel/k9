@@ -52,6 +52,8 @@ export interface MuscleSource {
   sep?: string
   w0?: number
   w1?: number
+  /** na jaké délce se šlacha za bříškem zúží z w0 na w1 (bez uvedení 30) */
+  tf?: number
   bk?: number
   /** vyklene se i tam, kde se délka na kresbě skoro nemění */
   swell?: 1

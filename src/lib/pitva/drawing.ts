@@ -114,7 +114,8 @@ export function shape(m: Muscle, a: Angles, boost: number) {
   if(m.hatch!==undefined){light.length=dark.length=0;hatch([...X,...Y.slice().reverse()],m.hatch,rnd,light,dark)}
   const T=m.ten.map(t=>posed(t,a)),w0=m.w0??9,w1=m.w1??2.8;
   const wide=(i: number)=>Math.hypot(X[i][0]-Y[i][0],X[i][1]-Y[i][1]);
-  const cords=T.map((t,i)=>i?cord(t,w1,w1):cord([C[N-1],...t],Math.max(w1,Math.min(w0,wide(N-2)+2)),w1));
+  // plochá šlacha (tf) začíná už pod koncem bříška, ať na ni plynule navazuje
+  const cords=T.map((t,i)=>i?cord(t,w1,w1):cord([...(m.tf?[C[N-7]]:[]),C[N-1],...t],Math.max(w1,Math.min(w0,wide(N-(m.tf?7:2))+2)),w1,m.tf));
   if(to.length)cords.push(cord([C[0],...to.slice().reverse()],5,3));
   return{c:C[h],ratio,outline,line:d(C),light:light.join(''),dark:dark.join(''),cords,
     // sp: jak daleko a jak široce vybíhá šlacha do bříška (1 = třetina)
