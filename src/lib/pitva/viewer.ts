@@ -96,6 +96,9 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
         <path d="${q.line}" fill="none" stroke="transparent" stroke-width="14"/>`
   }
 
+  /** světlé povázkové plochy: až přes všechna bříška, ať mezi nimi nezůstane šev */
+  const fascia = (d: string) => (d ? `<path d="${d}" fill="#f6f3ea" fill-opacity=".88" stroke="#f6f3ea" stroke-width="2" stroke-opacity=".3" stroke-linejoin="round" pointer-events="none"/>` : '')
+
   interface Item { key: string; html: string; z: number; id?: string; faded?: boolean; fit?: boolean; dim?: number }
   const art = document.createElementNS('http://www.w3.org/2000/svg', 'g')
   svg.replaceChildren(art)
@@ -165,7 +168,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
       const lit = on && !marking
       const c = PAL[lit ? 'sel' : stretched && !marking ? 'str' : (depth(m, medial) as 1 | 2 | 3)]
       if (on) anchor = drawn[0].q.c
-      const html = drawn.map((x) => belly(x.q, x.id, c, lit)).join('')
+      const html = drawn.map((x) => belly(x.q, x.id, c, lit)).join('') + fascia(drawn.map((x) => x.q.pale).join(''))
       items.push({
         key: m.id, id: m.id, z: zone(m, medial), l: depth(m, medial),
         // svaly ze sousední oblasti, které do ní zasahují, výřez neroztahují

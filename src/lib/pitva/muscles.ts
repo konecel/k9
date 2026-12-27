@@ -9,7 +9,8 @@
 // "F u,h" / "T" / "M" = podél stehna, bérce, nártu (u = 0..1 od horního kloubu, h = dozadu).
 // "~0.4" = bod sleduje svou kost jen ze 40 %, zbytek drží s kostí nad ní.
 // Souřadnice nejsou konečné: do postoje, ve kterém se pes kreslí, je převádí pose.ts (stejně jako kosti).
-// a, b = dva okraje svalu od začátku k úponu; oc, ic = tvar konce; to, ten = šlachy; apo, af = povázka;
+// a, b = dva okraje svalu od začátku k úponu; oc, ic = tvar konce; to, ten = šlachy; apo, af = povázka vedle svalu;
+// pale = světlé povázkové plochy přes bříška (kreslí se přes celý sval);
 // ax = dráha k úponu pro výpočet délky; bk = jak moc se sval vyklene. Pořadí = pořadí kreslení uvnitř vrstvy.
 
 import type { Joint } from './rig'
@@ -23,7 +24,7 @@ export type { Joint }
 export type Region = 'hl' | 'tr' | 'hk' | 'pk'
 
 /** tvar jednoho bříška; ostatní vlastnosti přebírá od svalu */
-export interface Belly { a: string; b: string; oc?: string; ic?: string; ten?: string[]; w0?: number; w1?: number; flow?: number }
+export interface Belly { a: string; b: string; oc?: string; ic?: string; ten?: string[]; w0?: number; w1?: number; flow?: number; apo?: string; af?: string[]; pale?: string[] }
 
 export interface MuscleSource {
   id: string
@@ -52,6 +53,7 @@ export interface MuscleSource {
   ten?: string[]
   apo?: string
   af?: string[]
+  pale?: string[]
   ax?: string
   sep?: string
   w0?: number

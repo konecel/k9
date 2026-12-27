@@ -8,7 +8,7 @@ export type { Angles, Pt, XY }
 export interface Spot { pts: Pt[]; area: boolean; medial: boolean; both: boolean }
 const spot = (s: string): Spot => ({ pts: L(s.replace(/^[*+]/, '').replace(/ ?Z$/, '')), area: s.endsWith('Z'), medial: s.startsWith('*'), both: s.startsWith('+') })
 
-export interface Muscle extends Omit<MuscleSource, 'a' | 'b' | 'oc' | 'ic' | 'to' | 'ten' | 'apo' | 'af' | 'ax' | 'sep' | 'inner' | 'also' | 'reg' | 'att'> {
+export interface Muscle extends Omit<MuscleSource, 'a' | 'b' | 'oc' | 'ic' | 'to' | 'ten' | 'apo' | 'af' | 'pale' | 'ax' | 'sep' | 'inner' | 'also' | 'reg' | 'att'> {
   reg: Region[]
   att?: { o: Spot[]; i: Spot[] }
   a: Pt[]
@@ -19,6 +19,7 @@ export interface Muscle extends Omit<MuscleSource, 'a' | 'b' | 'oc' | 'ic' | 'to
   ten: Pt[][]
   apo: Pt[]
   af: Pt[][]
+  pale: Pt[][]
   ax: Pt[]
   sep: Pt[]
   /** délka a délka bříška v klidu */
@@ -48,19 +49,19 @@ function flow(m: Muscle, from: number) {
     const acc = len(edge.map(old)), d0 = shift(edge[0]), d1 = shift(edge.at(-1)!)
     edge.forEach((p, i) => place(p, acc[i] / (acc.at(-1)! || 1), d0, d1))
   }
-  for (const p of m.sep) place(p, Math.min(1, Math.max(0, ((p.ox! - O[0]) * ax + (p.oy! - O[1]) * ay) / (ax * ax + ay * ay || 1))), dO, dI)
+  for (const p of [...m.sep, ...m.pale.flat()]) place(p, Math.min(1, Math.max(0, ((p.ox! - O[0]) * ax + (p.oy! - O[1]) * ay) / (ax * ax + ay * ay || 1))), dO, dI)
 }
 
 const build = ({ inner, also, reg, att, ...s }: MuscleSource): Muscle => {
   // další tvary téhož svalu přebírají všechno kromě geometrie
-  const shared = { ...s, flow: undefined, oc: undefined, ic: undefined, to: undefined, ten: undefined, apo: undefined, af: undefined, ax: undefined, sep: undefined }
+  const shared = { ...s, flow: undefined, oc: undefined, ic: undefined, to: undefined, ten: undefined, apo: undefined, af: undefined, pale: undefined, ax: undefined, sep: undefined }
   const part = (belly: Belly) => build({ ...shared, reg, ...belly })
   const muscle: Muscle = {
     ...s,
     reg: reg ?? ['pk'],
     att: att && { o: att.o.map(spot), i: att.i.map(spot) },
     a: L(s.a), b: L(s.b), oc: L(s.oc), ic: L(s.ic), to: L(s.to), apo: L(s.apo), ax: L(s.ax), sep: L(s.sep),
-    ten: (s.ten ?? []).map(L), af: (s.af ?? []).map(L),
+    ten: (s.ten ?? []).map(L), af: (s.af ?? []).map(L), pale: (s.pale ?? []).map(L),
     L0: 0, belly0: 1, deps: [],
     inner: inner && part(inner),
     also: also ? [also].flat().map(part) : [],
@@ -70,7 +71,7 @@ const build = ({ inner, also, reg, att, ...s }: MuscleSource): Muscle => {
 }
 export const MUSCLES: Muscle[] = SOURCE.map(build)
 const SHAPES = MUSCLES.flatMap((m) => [m, ...(m.inner ? [m.inner] : []), ...m.also])
-const points = (m: Muscle) => [m.a, m.b, m.oc, m.ic, m.ax, m.to, m.sep, m.apo, ...m.ten, ...m.af].flat()
+const points = (m: Muscle) => [m.a, m.b, m.oc, m.ic, m.ax, m.to, m.sep, m.apo, ...m.ten, ...m.af, ...m.pale].flat()
 
 // svaly, které začínají na pánvi, hrudníku, lopatce, krku nebo hlavě, přemosťují měkké tkáně:
 // ke každému bodu, jak daleko leží na cestě od začátku k úponu
@@ -82,7 +83,7 @@ for (const m of SHAPES) {
     I: Pt = m.ax.at(-1) ?? m.ten[0]?.at(-1) ?? { b: ma.b, x: (ma.x + mb.x) / 2, y: (ma.y + mb.y) / 2, w: ma.w },
     x = I.x - O[0], y = I.y - O[1]
   // povázka (apo, af) se nenatahuje od začátku, drží se kostí pod ní, jinak se při pohybu rozjede
-  for (const p of [m.a, m.b, m.oc, m.ic, m.ax, m.to, m.sep, ...m.ten].flat()) {
+  for (const p of [m.a, m.b, m.oc, m.ic, m.ax, m.to, m.sep, ...m.ten, ...m.pale].flat()) {
     p.t = Math.min(1, Math.max(0, (((p.x - O[0]) * x + (p.y - O[1]) * y) / (x * x + y * y || 1)) * 1.1))
     p.I = I
     p.O = m.a[0].b
@@ -143,6 +144,7 @@ export function shape(m: Muscle, a: Angles, boost: number) {
     spear:m.sp?cord([1,6*m.sp+1,12*m.sp+1].map((i)=>C[N-Math.min(N,Math.round(i))]),Math.min(w0*.5*m.sp,wide(N-6)*.6),0,m.sp>1?200:30):'',
     apo:m.apo.length?d(curve(posed(m.apo,a).concat([tr(m.apo[0],a)])))+'Z':'',
     sep:m.sep.length?d(curve(posed(m.sep,a))):'',
+    pale:m.pale.map(t=>d(curve(posed(t,a).concat([tr(t[0],a)])))+'Z').join(''),
     af:m.af.map(t=>d(curve(posed(t,a)))).join(''),
     g:[...X[h],...Y[h]].map(v=>v.toFixed(1))}}
 
