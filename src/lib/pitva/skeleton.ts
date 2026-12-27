@@ -198,38 +198,76 @@ const larynx = (a: Angles) => g(turn(a.neck * neckShare(LARYNX[0], LARYNX[1]), J
   + B('M14-9C19-11 23-8 23-1C23 6 20 10 15 10C13 4 12-3 14-9Z', CART)
   + line('M-7-6C-3 0 3 2 9 1', CART_EDGE, 1.1, .8))
 
-const tooth = (path: string) => B(path, '#ffffff')
+// lebka je nakreslená se zavřenou čelistí; body svalů na čelisti (j) jsou o 7° pootevřené, viz pose.ts
+const tooth = (path: string) => `<path d="${path}" fill="#fffaf0" stroke="${EDGE}" stroke-width=".8" stroke-linejoin="round"/>`
+/** stín prohlubně nebo dutiny */
+const hollow = (path: string, fill: string, op: number) => `<path d="${path}" fill="${fill}" opacity="${op}"/>`
+/** mozkovna, obličej a týl (bez zubů) */
+const CRANIUM = 'M-706 37C-699 27-684 22-668 19C-650 15-634 6-624-6C-612-22-600-36-584-44C-566-52-540-55-518-53C-500-50-482-42-470-32C-461-28-462-19-468-17C-472-6-469 6-474 17C-478 25-470 28-465 34C-461 42-468 49-477 46C-476 55-478 63-484 68C-487 62-489 58-492 56C-496 66-510 67-515 57C-527 55-540 58-550 62C-566 66-590 68-612 68C-640 69-664 68-684 68C-696 70-708 70-712 64C-714 56-711 49-705 47C-699 45-695 43-693 40C-696 39-700 38-706 37Z'
+const MANDIBLE = 'M-700 86C-704 80-700 76-692 76C-670 78-640 80-610 80C-590 80-572 79-558 76C-550 64-546 44-541 24C-538 10-534 1-524 0C-514-1-509 8-510 18C-509 30-506 41-499 45C-491 46-489 56-497 60C-508 63-512 72-506 80C-500 86-490 85-488 92C-486 99-497 101-506 99C-520 106-540 108-560 106C-590 103-630 101-660 98C-680 97-696 94-700 86Z'
+/** horní zuby: tři řezáky, špičák, čtyři třenové (čtvrtý je trhák) a dvě stoličky */
+const UPPER_TEETH = [
+  'M-712 66C-713 70-712 73-710 75C-708 72-707 69-707 66Z', 'M-705 67C-706 71-705 74-703 76C-701 73-700 70-700 67Z', 'M-698 68C-699 73-697 77-695 79C-693 75-692 71-693 68Z',
+  'M-689 67C-693 76-692 86-686 95C-683 87-681 76-678 67Z',
+  'M-672 68L-669 73L-665 68Z', 'M-661 68C-658 71-656 76-655 77C-653 74-650 72-648 68Z', 'M-643 68C-640 72-637 77-636 78C-634 74-631 72-629 68Z',
+  'M-626 68C-622 72-618 77-614 81C-612 77-610 74-607 73L-603 78C-601 74-599 71-596 68Z', 'M-595 68L-592 74L-589 71L-586 74L-583 68Z', 'M-581 68L-578 72L-575 68Z',
+]
+/** dolní zuby: řezáky, třenové, stoličky (první je trhák); špičák se kreslí zvlášť, až přes horní */
+const LOWER_TEETH = [
+  'M-701 77L-699 71L-697 77Z', 'M-697 78L-695 72L-692 78Z',
+  'M-678 79L-675 74L-672 79Z', 'M-667 79C-665 75-662 71-661 70C-659 73-657 76-655 79Z', 'M-651 80C-649 75-646 70-645 69C-643 73-641 76-639 80Z', 'M-634 80C-632 75-629 69-627 68C-626 73-623 76-621 80Z',
+  'M-613 80L-608 70L-604 66L-600 74L-597 72L-594 68L-589 80Z', 'M-586 80L-583 73L-580 76L-578 72L-575 80Z', 'M-572 79L-569 75L-566 79Z',
+]
+const LOWER_CANINE = 'M-697 79C-700 74-698 69-693 65C-691 70-689 74-686 79Z'
 const skullTurn = (a: Angles) => turn(a.neck, J.neck) + ' ' + turn(a.poll, J.poll)
 function head(a: Angles) {
-  const skull = skullTurn(a)
   // čelist je v klidu lehce pootevřená, aby bylo co zavírat
   const jaw = `${turn(a.jaw, J.jaw)} ${matrix(SKULL)} ${turn(JAW_OPEN, [-505, 50])}`
-  const lower = B('M-502 46C-506 38-508 20-516 6C-524 2-534 6-540 18C-546 32-552 50-568 68C-600 74-650 76-690 76C-702 78-708 86-700 92C-690 98-660 98-630 100C-600 102-570 104-548 104C-532 104-520 100-512 94C-500 98-490 92-492 86C-500 80-498 70-496 60C-494 52-498 46-502 46Z')
-    + line('M-518 14C-528 34-534 58-532 80C-520 86-508 88-496 86') + line('M-566 70C-548 84-540 92-536 103', undefined, 1, .5) + oval(-662, 87, 3, 2.4)
-    + '<path d="M-694 72C-660 76-600 74-562 62L-556 74C-594 86-660 86-692 82Z" fill="#333b50" opacity=".8"/>'
-    + tooth('M-692 78C-696 70-694 62-689 58C-685 65-684 72-684 77Z') + [-678,-666,-654,-642,-630,-618,-606,-594,-582].map((x, i) => tooth(`M${x} 78l4 ${-6 - (i === 7 ? 3 : 0)}l5 ${6 + (i === 7 ? 3 : 0)}Z`)).join('')
-  // čenich, zlom nad nosem, klenuté temeno a týlní hrbol
-  const upper = B('M-712 48C-716 34-704 23-688 22C-670 20-652 14-634 5C-622-2-616-18-602-30C-590-42-572-50-548-51C-524-52-498-50-481-43C-468-37-459-28-466-20C-475-11-469 1-474 11C-478 19-468 31-477 41C-485 49-494 46-496 54C-500 62-516 62-522 54C-530 52-542 56-552 62C-566 70-590 70-610 70C-640 72-680 74-704 68C-712 64-716 56-712 50Z')
-    // spánková jáma nad jařmovým obloukem a v ní korunový výběžek čelisti
-    + '<path d="M-562-24C-546-38-512-38-493-27C-480-17-481 4-495 22C-512 14-534 10-556 20C-562 8-570-10-562-24Z" fill="#9d9582" opacity=".38"/>'
-    + line('M-546 20C-542 2-530-6-519-2C-512 2-508 12-505 22', undefined, 1.3, .7)
-    // švy a hřeben
-    + line('M-690 40C-664 42-636 38-606 46') + line('M-676 30C-656 24-636 14-622 2', undefined, 1, .55) + line('M-600-28C-590-22-578-20-566-24')
-    + line('M-546-48C-538-38-540-30-548-24', undefined, 1, .6) + line('M-489-44C-475-32-473-18-480-4', undefined, 1.3, .75)
-    // očnice s okrajem
-    + `<path d="M-594 6C-594-8-585-16-573-15C-563-14-558-5-559 6C-562 18-572 24-582 22C-590 19-594 14-594 6Z" fill="#b9b09b" stroke="${EDGE}" stroke-width="2"/>`
-    + '<path d="M-590 5C-589-6-582-12-573-11C-581-5-583 5-580 17C-586 15-590 11-590 5Z" fill="#605d55" opacity=".8"/>'
-    + oval(-618, 44, 2.6, 4) + oval(-494, 31, 4.2, 3.6, '#474a50', .95)
-    + ball(-500, 56, 9) + ball(-478, 36, 7) + oval(-498, 46, 3.4, 4)
-    + [-709, -704, -699].map((x) => tooth(`M${x} 66l2 8l3-7z`)).join('')
-    + tooth('M-697 68C-695 78-692 85-687 89C-685 82-685 74-686 68Z') + [-681,-669,-657,-645,-633,-621,-608,-594,-582].map((x, i) => tooth(`M${x} 70l4.5 ${7 + (i === 6 ? 5 : 0)}l5 ${-7 - (i === 6 ? 5 : 0)}Z`)).join('')
-    + oval(-708, 46, 4, 6, '#545b66', .9, -30)
+  // stín v tlamě; při otevírání mizí, jinak by se vznášel nad dolními zuby
+  const mouth = hollow('M-698 68C-660 65-600 63-556 60L-552 80C-600 84-660 84-698 80Z', '#2b3348', +(.85 * Math.min(1, Math.max(0, 1 + a.jaw / 8))).toFixed(2))
   // jazylka: řetízek drobných kůstek pod spodinou lebeční
   const hyoid = [[-504,61,-508,87],[-508,88,-517,108],[-517,109,-521,121],[-520,122,-507,122],[-506,122,-490,129]].map(([x, y, c, e]) => B(long(x, y, c, e, 6, 3.6, 6), CART)).join('')
-  return g(skull, g(jaw, lower) + g(matrix(SKULL), hyoid + upper))
+  const cranium = B(CRANIUM)
+    // nosní otvor, švy obličeje, kořen špičáku a otvor pod očnicí
+    + hollow('M-705 38C-700 39-696 39-694 40C-697 43-700 45-704 46C-707 44-708 41-705 38Z', '#3a4256', .8)
+    + line('M-699 38C-676 28-652 22-622 0', undefined, 1, .6) + line('M-690 43C-682 52-678 60-678 67', undefined, 1, .55)
+    + line('M-687 63C-684 50-674 42-662 41', undefined, 1.6, .3) + oval(-628, 42, 3.4, 4.6, '#474a50', .75)
+    // spánková jáma a spánková čára od očnice k hřebenu
+    + hollow('M-556-12C-548-32-522-44-498-41C-478-36-474-16-480 4C-484 20-492 30-500 36C-520 32-545 28-560 24C-556 12-554 0-556-12Z', '#8b826c', .42)
+    + line('M-558-14C-548-36-522-48-494-48', undefined, 1.4, .7) + line('M-489-42C-475-30-472-14-480 2', undefined, 1.3, .7)
+    // týlní kost: hrbol, kloubní hrbol pro atlas, zevní zvukovod a bubínková výduť
+    + line('M-470-30C-476-18-478-2-480 12C-484 24-488 36-480 46', undefined, 1.1, .65)
+    + oval(-472, 39, 6.5, 8, '#e9e3d3', 1, -20) + line('M-478 33C-470 30-465 37-467 44', EDGE, 1, .8)
+    + oval(-492, 31, 4.6, 4, '#3f434c', .95)
+    + line('M-514 57C-508 50-497 50-492 56', undefined, 1.1, .7)
+    // očnice: nahoře čelní kost s výběžkem, dole jařmová; dozadu je otevřená, uzavírá ji jen vaz
+    + `<path d="M-596 4C-597-10-586-19-573-19C-564-19-558-16-554-9C-556 3-557 13-561 22C-567 27-577 28-586 24C-593 19-595 12-596 4Z" fill="#5c574b" stroke="${EDGE}" stroke-width="1.6"/>`
+    + hollow('M-592 4C-592-8-583-15-572-15C-580-9-584 2-581 18C-587 16-591 11-592 4Z', '#2f3038', .75)
+    + line('M-554-9C-557 4-558 13-561 22', LIG, 2, .9)
+    // švy čela
+    + line('M-600-30C-590-24-578-24-566-28') + line('M-546-51C-540-42-541-34-547-28', undefined, 1, .5)
+  const mandible = B(MANDIBLE)
+    // žvýkací jáma s hranou a bradové otvory
+    + hollow('M-548 58C-544 42-530 36-518 42C-508 52-509 70-516 84C-528 94-546 92-554 84C-558 76-554 66-548 58Z', '#948a73', .34)
+    + line('M-558 76C-548 92-528 98-506 91', undefined, 1.2, .7) + line('M-534 6C-532 22-534 40-546 58', undefined, 1.1, .55)
+    + oval(-681, 89, 3.2, 2.4) + oval(-662, 91, 2.2, 1.8)
+    // kloubní výběžek
+    + oval(-495, 52, 5.5, 7.5, '#e9e3d3', 1, -25) + line('M-499 45C-491 46-489 56-497 60', EDGE, 1.2, 1)
+  // tělo čelisti se při sevření zasune za horní čelist; její větev leží před lebkou, tak se kreslí ještě jednou
+  const ramus = '<clipPath id="pitva-ramus"><rect x="-562" y="-20" width="110" height="140"/></clipPath><g clip-path="url(#pitva-ramus)">' + mandible + '</g>'
+  return g(skullTurn(a), g(jaw, mouth) + g(matrix(SKULL), hyoid) + g(jaw, mandible + LOWER_TEETH.map(tooth).join(''))
+    + g(matrix(SKULL), cranium) + g(jaw, ramus) + g(matrix(SKULL), UPPER_TEETH.map(tooth).join('')) + g(jaw, tooth(LOWER_CANINE)))
 }
-const zygoma = (a: Angles) => g(`${skullTurn(a)} ${matrix(SKULL)}`,
-  B('M-606 38C-592 28-574 21-554 20C-534 20-517 26-502 31C-497 36-500 44-509 44C-521 39-533 37-547 39C-564 43-580 52-595 51C-604 49-610 43-606 38Z') + line('M-596 42C-578 32-554 27-534 30C-524 32-515 35-507 38', undefined, 1, .65))
+/** jařmový oblouk: kreslí se přes svaly, pod ním prochází spánkový sval ke korunovému výběžku */
+const zygoma = (a: Angles) => {
+  // horní a dolní hrana zvlášť: vpředu kost splývá s horní čelistí, tak tam obrys není
+  const top = 'M-606 36C-598 29-588 30-577 30C-568 29-563 25-559 19C-555 27-548 28-540 29C-524 31-508 37-496 43'
+  const low = 'C-490 46-489 51-495 53C-501 53-504 61-508 58C-510 52-520 50-530 50C-548 50-566 52-582 52C-596 52-606 49-612 45'
+  return g(`${skullTurn(a)} ${matrix(SKULL)}`,
+    `<path d="${top}${low}C-612 41-610 39-606 36Z" fill="url(#pitva-bone)"/>` + line(top + low, EDGE, 1.2, 1)
+    + line('M-601 35C-606 40-603 43-609 46', undefined, 1, .6) + line('M-600 41C-578 43-548 38-524 41C-514 43-506 45-498 48', undefined, 1, .5)
+    + line('M-530 31L-512 49', undefined, 1, .65))
+}
 
 // ---------- hrudní končetina ----------
 const SCAPULA = 'M-272 246C-282 236-280 222-284 208C-292 186-298 162-288 134C-280 112-262 96-240 94C-216 90-186 94-166 104C-150 112-132 122-130 134C-134 146-160 160-182 182C-204 202-226 224-240 240C-248 250-252 262-262 264C-272 264-276 256-272 246Z'
