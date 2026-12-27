@@ -31,7 +31,7 @@ const LIST: MuscleSource[] = [
  z:'zobcový výběžek (processus coracoideus) lopatky',u:'vnitřní strana horní části pažní kosti',f:'Natahuje a přitahuje rameno, hlavně ho stabilizuje.'},
 {id:'bic',med:1,lat:'m. biceps brachii',l:3,act:{elb:42,sho:12},swell:1,bk:.8,
  a:'h-296,270 h-270,312 h-238,352 h-206,388 r-180,408',b:'h-274,260 h-248,298 h-216,338 h-190,370 r-166,402',oc:'h-290,256',
- to:'s-282,236 h-290,252',ten:['r-170,418 r-160,434'],w0:8,w1:3,
+ to:'s-277,235 h-290,252',ten:['r-170,418 r-160,434'],w0:8,w1:3,
  z:'hrbolek nad kloubní jamkou lopatky (tuberculum supraglenoidale)',u:'drsnatina vřetenní a loketní kosti',f:'Ohýbá loket a natahuje rameno.'},
 {id:'tmed',med:1,lat:'m. triceps brachii, caput mediale',l:3,under:true,act:{elb:-32},swell:1,
  a:'h-236,300 h-206,342 h-174,370 r-134,378',b:'h-210,290 h-180,318 r-148,342 r-119,362',
