@@ -411,6 +411,8 @@ function down(e) {
     e.preventDefault();
     try { cv.setPointerCapture(e.pointerId); } catch (err) {}
   }
+  // první prst na displeji: co zbylo z minula, je ztracené zvednutí (stává se v Safari po tažení)
+  if (e.isPrimary) { pointers.clear(); release(); }
   pointers.set(e.pointerId, pos(e));
   start();
 }
@@ -427,10 +429,14 @@ function up(e) {
 for (const el of [cv, $('haps')]) {
   el.addEventListener('pointerdown', down);
   el.addEventListener('pointermove', move);
-  el.addEventListener('pointerup', up);
-  el.addEventListener('pointercancel', up);
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
+// zvednutí prstu hlídáme na celém okně, i když skončí mimo plochu
+addEventListener('pointerup', up);
+addEventListener('pointercancel', up);
+addEventListener('touchend', e => { if (!e.touches.length && pointers.size) { pointers.clear(); release(); } });
+// ať si přepínač na iPhonu nebere tažení strupu pro sebe
+$('haps').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 
 document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => selectTool(b.dataset.tool)));
 $('toolsBtn').addEventListener('click', () => showTools(!state.tools));
