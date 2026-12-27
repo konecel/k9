@@ -32,7 +32,52 @@ function place(seg: Seg, x: number, y: number): [number, number, number] {
 function long(x1: number, y1: number, x2: number, y2: number, a: number, s: number, b: number) {const dx=x2-x1,dy=y2-y1,T=Math.hypot(dx,dy),ux=dx/T,uy=dy/T;
   const q=(t: number, w: number)=>(x1+ux*t*T-uy*w).toFixed(1)+' '+(y1+uy*t*T+ux*w).toFixed(1);a/=2;s/=2;b/=2;
   return`M${q(0,a)}C${q(.2,a)} ${q(.22,s)} ${q(.5,s)}C${q(.78,s)} ${q(.8,b)} ${q(1,b)}C${q(1.09,b/2)} ${q(1.09,-b/2)} ${q(1,-b)}C${q(.8,-b)} ${q(.78,-s)} ${q(.5,-s)}C${q(.22,-s)} ${q(.2,-a)} ${q(0,-a)}C${q(-.09,-a/2)} ${q(-.09,a/2)} ${q(0,a)}Z`}
-const claw = (x: number, y: number) => `<path d="M${x} ${y}c-8 0-16 6-21 16c8-4 15-6 22-7z" fill="#c2b9a4" stroke="${EDGE}" stroke-width=".8"/>`
+
+// ---------- prsty stojící tlapy (souřadnice rovnou v postoji, nepřevádějí se) ----------
+/** paprsek tlapy: začátek záprstní (nártní) kosti, záprstní kloub, dva mezičlánkové klouby a špička drápu */
+type Ray = [XY, XY, XY, XY, XY]
+/** 2.–5. prst, z vnější strany od nejvzdálenějšího po nejbližší; šlachy v muscles.ts a hk.ts míří na tyto klouby */
+const FORE_RAYS: Ray[] = [
+  [[-271, 645], [-297, 689], [-316, 699], [-327, 714], [-343, 731]],
+  [[-278, 646], [-308, 691], [-332, 702], [-345, 720], [-365, 737]],
+  [[-281, 648], [-304, 696], [-327, 709], [-339, 726], [-359, 742]],
+  [[-271, 650], [-292, 699], [-310, 711], [-319, 727], [-336, 743]],
+]
+const HIND_RAYS: Ray[] = [
+  [[451, 627], [449, 701], [429, 713], [418, 729], [401, 747]],
+  [[455, 628], [456, 707], [432, 719], [420, 737], [401, 756]],
+  [[461, 629], [464, 710], [441, 724], [429, 743], [409, 761]],
+  [[468, 628], [474, 704], [456, 718], [446, 737], [429, 757]],
+]
+/** palec (paspárek) na vnitřní straně přední tlapy, na zem nedosáhne */
+const DEWCLAW: [XY, XY, XY, XY] = [[-282, 650], [-299, 670], [-307, 680], [-318, 689]]
+/** vzadu ležící paprsky jsou tmavší */
+const SHADE = ['#bcb5a5', '#d3ccbb', 'url(#pitva-bone)', 'url(#pitva-bone)']
+
+/** kůstka od kloubu ke kloubu s mezerou pro kloubní štěrbinu; a, s, b = šířka na začátku, uprostřed a na konci */
+function phalanx([px, py]: XY, [qx, qy]: XY, a: number, s: number, b: number, fill: string) {
+  const T = Math.hypot(qx - px, qy - py), ux = (qx - px) / T, uy = (qy - py) / T
+  return B(long(px + ux * 1.2, py + uy * 1.2, qx - ux * 2.4, qy - uy * 2.4, a, s, b), fill)
+}
+/** poslední článek s drápem: od kloubu ke špičce, hřbet drápu klenutý nahoru */
+function ungual([px, py]: XY, [qx, qy]: XY, fill: string) {
+  const T = Math.hypot(qx - px, qy - py), ux = (qx - px) / T, uy = (qy - py) / T
+  // t = podél prstu, h = od osy ke hřbetu
+  const at = (t: number, h: number) => `${(px + ux * T * t - uy * h).toFixed(1)} ${(py + uy * T * t + ux * h).toFixed(1)}`
+  return `<path d="M${at(.34, 3.6)}C${at(.62, 6.4)} ${at(.94, 3.6)} ${at(1, -1.8)}C${at(.86, .4)} ${at(.66, -1)} ${at(.4, -2.8)}Z" fill="#a99c82" stroke="${EDGE}" stroke-width=".9" stroke-linejoin="round"/>`
+    + B(`M${at(.02, 3.4)}C${at(.1, 5.4)} ${at(.26, 5.8)} ${at(.4, 3.6)}L${at(.5, .6)}L${at(.38, -2.8)}C${at(.26, -3.8)} ${at(.12, -4)} ${at(.02, -3.4)}C${at(-.07, -1.4)} ${at(-.07, 1.4)} ${at(.02, 3.4)}Z`, fill)
+}
+/** záprstní kost, sezamská kůstka za kloubem a tři články */
+const ray = ([base, mcp, pip, dip, tip]: Ray, fill: string) =>
+  phalanx(base, mcp, 9.5, 6, 9, fill) + ball(mcp[0] + 6, mcp[1] + 4, 3.2)
+  + phalanx(mcp, pip, 9, 5.6, 7.6, fill) + phalanx(pip, dip, 7.6, 5, 7, fill) + ungual(dip, tip, fill)
+function digits(rays: Ray[], medial: boolean, dewclaw?: [XY, XY, XY, XY]) {
+  const thumb = dewclaw
+    ? phalanx(dewclaw[0], dewclaw[1], 8, 5, 7, SHADE[1]) + phalanx(dewclaw[1], dewclaw[2], 6.5, 4.5, 6, SHADE[1]) + ungual(dewclaw[2], dewclaw[3], SHADE[1])
+    : ''
+  // zvenku je nejblíž 5. prst a palec je úplně vzadu, zevnitř je to naopak
+  return medial ? [...rays].reverse().map((r, i) => ray(r, SHADE[i])).join('') + thumb : thumb + rays.map((r, i) => ray(r, SHADE[i])).join('')
+}
 
 // ---------- páteř a hrudní koš ----------
 /** hrudní obratle: střed, sklon trnu a výška jeho vrcholu */
@@ -202,19 +247,15 @@ const humerus = (medial: boolean) => B(HUMERUS)
     : line('M-290 252C-282 262-270 266-256 262') + line('M-270 272C-258 290-244 298-230 308', undefined, 2.2, .7) + line('M-164 399a10 10 0 1 0 20 0a10 10 0 1 0-20 0', undefined, 1.1, .6) + oval(-154, 399, 3, 3, '#958d79', .7) + line('M-176 372C-166 380-162 388-164 398'))
 const forearm = () => B(ULNA) + B(RADIUS) + line('M-170 420C-172 470-170 530-168 582', undefined, 1, .45) + line('M-146 424C-150 470-150 530-151 582', undefined, 1, .45)
   + cart('M-178 406C-170 400-160 402-156 408') + line('M-126 376C-130 384-138 388-138 398')
-const paw = () =>
-   `<g opacity=".92">${B(long(-160,624,-167,668,9,6,8),'#c5bfae')}${B(long(-171,671,-186,690,8,5,7),'#c5bfae')}${claw(-190,693)}</g>`
-  +B('M-156 590C-148 584-134 586-132 594C-132 602-142 604-150 600C-154 598-158 596-156 590Z')
+const wrist = () =>
+  B('M-156 590C-148 584-134 586-132 594C-132 602-142 604-150 600C-154 598-158 596-156 590Z')
   +B('M-182 600C-180 594-166 594-162 600C-160 608-168 614-176 612C-182 610-184 606-182 600Z')
   +B('M-161 601C-155 598-148 602-150 608C-154 614-163 612-163 606Z')
   +B('M-181 614C-173 611-160 612-156 618C-158 626-172 628-180 624Z')
-  +B(long(-172,627,-184,668,12,8,11))+line('M-173 632C-176 646-179 656-182 664',undefined,1,.5)
-  +B(long(-179,630,-188,646,7,5,6))+claw(-188,646)+ball(-179,675,4)
-  +B(long(-186,672,-202,690,11,7,9))+B(long(-203,692,-210,700,9,6,8))+claw(-209,697)
 
 function foreLimb(a: Angles, medial: boolean, blade = true) {
   const S = turn(a.scap, J.scap), H = `${S} ${turn(a.sho, J.sho)}`, R = `${H} ${turn(a.elb, J.elb)}`, C = `${R} ${turn(a.carp, J.carp)}`
-  return (blade ? g(`${S} ${matrix(LIMB.s)}`, scapula(medial)) : '') + g(`${R} ${matrix(LIMB.r)}`, forearm()) + g(`${H} ${matrix(LIMB.h)}`, humerus(medial)) + g(`${C} ${matrix(LIMB.c)}`, paw())
+  return (blade ? g(`${S} ${matrix(LIMB.s)}`, scapula(medial)) : '') + g(`${R} ${matrix(LIMB.r)}`, forearm()) + g(`${H} ${matrix(LIMB.h)}`, humerus(medial)) + g(`${C} ${matrix(LIMB.c)}`, wrist()) + g(C, digits(FORE_RAYS, medial, DEWCLAW))
 }
 
 // ---------- pánevní končetina ----------
@@ -256,16 +297,11 @@ const shin=()=>
   +line('M-27 27C-25 50-14 76-7 100')+line('M-28 40C-20 38-13 30-12 17')+line('M4 45C1 80 0 130 0 176',undefined,1,.45)
 const tibia=(medial: boolean)=>(medial?fibula()+shin():shin()+fibula())
 const tarsus=()=>
-   `<g opacity=".92">${B(long(-8,44,-10,133,12,7,11),'#c5bfae')}</g>`
-  +B('M-14 4C-15-7-2-9 5-3C10 2 7 12 2 16C0 23-6 27-12 25C-16 19-15 10-14 4Z')
+   B('M-14 4C-15-7-2-9 5-3C10 2 7 12 2 16C0 23-6 27-12 25C-16 19-15 10-14 4Z')
   +B('M1 14C6 8 12 0 14-12C16-21 22-28 29-24C36-19 32-12 28-8C23 2 20 14 18 26C16 36 8 41 3 34C-1 28-2 20 1 14Z')
   +B('M-14 26C-8 22-1 24 1 29C1 35-4 38-10 37C-15 36-16 30-14 26Z')
   +B('M-13 39C-9 36-3 37-2 42C-3 46-9 48-12 46Z')+B('M0 36C6 33 14 36 14 42C13 49 4 50 0 47C-2 43-2 39 0 36Z')
   +cart('M-13 0C-11-7-2-8 3-4')+line('M24-22C26-17 26-13 24-9')+line('M-9 5C-6 12-6 18-9 22')
-  +B(long(1,49,2,135,13,8,12))+line('M1 56C3 80 2 110 2 128',undefined,1,.5)+ball(11,137,4.5)
-const toes=()=>
-   `<g opacity=".9" transform="translate(-9 -5)">${B(long(348,664,327,683,10,6,8),'#c5bfae')}${B(long(323,686,309,694,8,5,7),'#c5bfae')}${claw(307,692)}${B(long(307,694,299,699,8,6,4),'#c5bfae')}</g>`
-  +B(long(349,665,328,684,11,7,9))+B(long(324,687,310,695,9,6,8))+claw(308,693)+B(long(308,696,299,700,9,7,4))
 
 const LIG_EDGE = '#8fa9ba', LIG = '#dce8ef'
 const lig = (a: Angles, pts: string, w: number) => {
@@ -280,7 +316,8 @@ function hindLeg(a: Angles, medial: boolean) {
     thigh: g(`${F} ${matrix(LIMB.f)} translate(298 178) rotate(15.2)`, femur()),
     shank: lig(a, 'k217,361 t229,382~.9 t243,401', 7)
       + g(`${T} ${matrix(LIMB.t)} translate(248 362) rotate(-36.4)`, tibia(medial))
-      + g(`${Mt} ${matrix(LIMB.m)}`, `<g transform="translate(366 522) rotate(6.5)">${tarsus()}</g>${toes()}`)
+      + g(`${Mt} ${matrix(LIMB.m)}`, `<g transform="translate(366 522) rotate(6.5)">${tarsus()}</g>`)
+      + g(Mt, digits(HIND_RAYS, medial))
       + g(`${K} ${matrix(LIMB.f)}`, B('M224 336C232 339 229 352 222 363C219 368 213 368 212 361C211 351 216 340 224 336Z') + line('M222 342C217 348 216 355 217 361')),
   }
 }
@@ -306,7 +343,7 @@ function farLimbs(a: Angles) {
 const FOG: Layer = {
   key: 'fog',
   z: 12,
-  html: `<defs><linearGradient id="pitva-fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d3452" stop-opacity="0"/><stop offset="1" stop-color="#0c1c37" stop-opacity=".5"/></linearGradient></defs>`
+  html: `<defs><linearGradient id="pitva-fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d3452" stop-opacity="0"/><stop offset="1" stop-color="#0c1c37" stop-opacity=".3"/></linearGradient></defs>`
     + `<rect x="-5000" y="450" width="10000" height="320" fill="url(#pitva-fog)" pointer-events="none"/>`,
 }
 
@@ -317,7 +354,7 @@ const BACKDROP = `<defs><linearGradient id="pitva-bg" gradientUnits="userSpaceOn
 // ---------- obrys psa ----------
 const TOP = 'p72,82 p150,68 p232,83 p300,107 p352,119 q416,146~.5 q453,170 q475,214 q486,270 q490,340 q495,412 q505,462 q523,502 q522,517 q510,521 q497,507 q483,466 q471,412 q466,345 q463,276 q456,230 q448,209 p440,212'
 const HIND = 'f437,262~.6 f408,330 t370,383~.35 t379,424 t387,466 m408,499 m398,524 m382,580 m373,640 m382,668 m370,698 m338,712 m300,713 m277,709 m289,692 m311,672 m331,640 m342,570 t336,524 t316,496 t270,450 t234,408 f205,376 f196,350 f180,300 f166,258~.5 f158,226~.2 p146,212'
-const PAW = 'r-123,500 r-133,570 c-126,596 c-138,618 c-146,660 c-134,690 c-148,713 c-180,714 c-214,713 c-228,702 c-220,688 c-198,668 c-188,620 r-190,575 r-198,490 r-204,425'
+const PAW = 'r-123,500 r-133,570 c-126,596 c-138,618 c-146,660 c-134,690 c-148,713 c-180,714 c-231,716 c-240,705 c-228,689 c-204,664 c-188,620 r-190,575 r-198,490 r-204,425'
 const BELLY = 'x112,238 x70,263 x20,306 x-30,357 x-64,403 x-100,431 h-116,426~.5 r-116,450'
 const FRONT = 'h-212,410 h-268,377 h-314,326 x-340,298 n-394,268 n-449,216 n-498,159'
 const HEAD = 'd-524,134 j-560,136 j-630,134 j-684,128 j-702,118 j-694,104 j-650,98 d-612,86 d-660,80 d-704,72 d-722,56 d-716,38 d-692,28 d-630,8 d-598,-16 d-560,-26 d-522,-30 d-505,-38 d-478,-82 d-462,-50 d-452,-20'
