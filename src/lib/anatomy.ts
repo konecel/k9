@@ -79,7 +79,7 @@ export const ANATOMY: Record<GaitJoint, JointAnatomy> = {
     structure: 'Kondyly stehenní kosti, čéška klouzající v trochlee a plošina holenní kosti. Menisky tlumí; zkřížené a postranní vazy brání posunu a rozevírání kloubu.',
     landmarks: 'Čéška a hrbolek holenní kosti (úpon patelárního vazu).',
     extensors: 'čtyřhlavý sval stehenní přes patelární vaz, napínač stehenní povázky, krejčovský sval (ve fázi opory)',
-    flexors: 'zadní stehenní svaly, lýtkový sval, štíhlý sval, krejčovský sval (ve fázi přenosu), zákolenní sval',
+    flexors: 'zadní stehenní svaly, lýtkový sval, štíhlý sval, krejčovský sval (ve fázi přenosu), zákolenní sval, povrchový ohýbač prstů, m. abductor cruris caudalis',
     consider: [
       'Poškození předního zkříženého vazu (trhá se častěji než zadní); při přetržení bývá poškozen mediální meniskus.',
       'Mediální luxace čéšky, hlavně u malých plemen (stupně I–IV).',
@@ -90,7 +90,7 @@ export const ANATOMY: Record<GaitJoint, JointAnatomy> = {
   hock: {
     structure: 'Holenní a lýtková kost, hlezenní kost (kladka hlavního kloubu) a patní kost; celkem sedm kostí zánártí. Téměř veškerý pohyb probíhá v tibiotarzálním kloubu.',
     landmarks: 'Patní kost (hrot hlezna) a oba kotníky; Achillova šlacha vede za hleznem.',
-    extensors: 'lýtkový sval a povrchový ohýbač prstů přes Achillovu šlachu, pološlašitý sval, štíhlý sval, hluboký ohýbač prstů, zadní holenní sval',
+    extensors: 'lýtkový sval a povrchový ohýbač prstů přes Achillovu šlachu, dvojhlavý sval stehenní, pološlašitý sval, štíhlý sval, hluboký ohýbač prstů, zadní holenní sval',
     flexors: 'přední holenní sval, dlouhý natahovač prstů, m. fibularis longus a brevis',
     consider: [
       'Poškození nebo tendinopatie Achillovy šlachy – pokles hlezna, v krajním případě došlap hleznem na zem; porovnejte úhel hlezna při došlapu s druhou stranou.',
