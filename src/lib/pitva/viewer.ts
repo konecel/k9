@@ -1,7 +1,7 @@
 // Ovládání kresby: vykreslení do <svg>, popisek, ťuknutí a tažení prstem, animace stahu.
 import { surface, type Tip } from './relief'
 import { MUSCLES, shape, spotPath, type Muscle } from './drawing'
-import { REST, mix, type Angles, type Joint, type XY } from './rig'
+import { L, REST, curve, d, mix, tr, type Angles, type Joint, type XY } from './rig'
 import { skeleton, type Layer } from './skeleton'
 import type { Region } from './muscles'
 import { depth, inView, shown, type Selection, type View } from './state'
@@ -33,6 +33,12 @@ const DIRS: [string, number, number, -1 | 0 | 1, Region][] = [
   ['Cranial', -226, 566, -1, 'hk'], ['Caudal', -148, 566, 1, 'hk'], ['Dorsal', -258, 750, -1, 'hk'], ['Palmar', -156, 750, 1, 'hk'],
   ['Proximal', 246, 222, 0, 'pk'], ['Distal', 246, 450, 0, 'pk'], ['Dorsal', 448, 748, -1, 'pk'], ['Plantar', 532, 692, 1, 'pk'],
 ]
+
+/** poutko (retinaculum) na zápěstí: bílý pruh, pod kterým probíhají šlachy; drží se vřetenní kosti */
+const BAND = L('!r-201,705 !r-181,702 !r-158,703 !r-156,710 !r-179,712 !r-200,712')
+/** vlákna poutka běží napříč šlachami */
+const BAND_FIBRES = ['!r-199,707 !r-180,705 !r-158,706', '!r-198,710 !r-179,709 !r-158,708'].map((s) => L(s))
+const BAND_OVER = ['edc', 'edlh', 'ecr', 'ecu', 'ed12', 'adl', 'fcr', 'fds', 'fdp']
 
 /** co dělá kladný a záporný úhel v každém kloubu */
 const WORDS: [Joint, string, string, string][] = [
@@ -303,6 +309,13 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
         dim: marking ? 0.28 : 0,
         html: m.ghost ? `<g opacity=".62">${html}</g>` : html,
       })
+    }
+    if (!marking && vis.some((m) => BAND_OVER.includes(m.id))) {
+      const q = BAND.map((p) => tr(p, a)), path = d(curve([...q, q[0]])) + 'Z'
+      const fibres = BAND_FIBRES.map((f) => `<path d="${d(curve(f.map((p) => tr(p, a))))}" fill="none" stroke="#a89f95" stroke-width=".6" opacity=".7"/>`).join('')
+      // uprostřed světlejší a ke krajům tmavší, ať vypadá, že zápěstí obtáčí
+      const shade = `<linearGradient id="pitva-band" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#aaa198"/><stop offset=".4" stop-color="#f6f3ee"/><stop offset="1" stop-color="#c3bbb2"/></linearGradient>`
+      items.push({ key: 'band', z: 25, l: 0, html: `<g pointer-events="none">${shade}<path d="${path}" fill="url(#pitva-band)" fill-opacity=".86" stroke="#7d746b" stroke-width=".5" stroke-linejoin="round"/>${fibres}</g>` })
     }
     if (marking) items.push({ key: 'spots', z: 40, l: 0, fit: true, html: `<g class="marks" pointer-events="none">${spots(S!, a)}</g>` })
     // vzadu nižší vrstva kostry a hlubší sval; vybraný sval před ostatními ve své hloubce
