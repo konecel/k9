@@ -2,14 +2,13 @@
 // Zápis viz muscles.ts: jeden bod = tečka, víc bodů = čára, "Z" na konci = plocha,
 // "*" na začátku = na vnitřní straně kosti, "+" = na hraně, je vidět z obou stran. Umístění je porovnané se studijními
 // nákresy kostí; je zjednodušené a v Millerovi ještě neověřené.
-import { curve, type XY } from './rig'
-import { RIBS } from './skeleton'
+import { RIB_CURVES } from './skeleton'
 
 /** bod na i-tém žebru (od 0) v dané části jeho délky */
 const rib = (i: number, f: number) => {
-  const c: XY[] = curve(RIBS[i])
+  const c = RIB_CURVES[i]
   const [x, y] = c[Math.round(f * (c.length - 1))]
-  return `x${x.toFixed(0)},${y.toFixed(0)}`
+  return `!x${x.toFixed(0)},${y.toFixed(0)}`
 }
 /** kousek žebra jako krátká čára */
 const onRib = (i: number, f: number) => `${rib(i, f - 0.05)} ${rib(i, f + 0.05)}`

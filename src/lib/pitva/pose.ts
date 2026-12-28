@@ -79,13 +79,13 @@ function lift(x: number, y: number): XY {
 
 // ---------- kam co patří ----------
 /** hlava: zdvižená v krku a sklopená v týle, o něco vyšší (hlubší čenich, klenba) a posunutá */
-export const HEAD: Matrix = chain([0.975, 0, 0, 1.055, -432 * 0.025 + 5, 80 * 0.055 - 1], chain(turned(12, [-350, 168]), turned(-14, [-478, 36])))
+const RAISED: Matrix = chain([0.975, 0, 0, 1.055, -432 * 0.025 + 5, 80 * 0.055 - 1], chain(turned(12, [-350, 168]), turned(-14, [-478, 36])))
 /** dolní čelist je nakreslená o 7° pootevřená; v klidu má zůstat jen lehce otevřená */
 export const JAW_OPEN = -2
-const JAW: Matrix = chain(HEAD, turned(7 + JAW_OPEN, [-505, 50]))
+const JAW: Matrix = chain(RAISED, turned(7 + JAW_OPEN, [-505, 50]))
 
 /** tuhé kosti končetin */
-export const LIMB = {
+const BASE = {
   s: bone([-193, 100], [-262, 252], [-189, 96], [-269, 233], 0.76),
   h: bone([-270, 255], [-150, 398], [-274, 247], [-216, 398], 0.92),
   r: bone([-150, 398], [-160, 595], [-216, 398], [-262, 613], 0.95),
@@ -93,6 +93,102 @@ export const LIMB = {
   f: bone([298, 178], [248, 362], [343, 207], [333, 398], 0.95),
   t: bone([248, 362], [366, 522], [333, 398], [458, 586], 0.95),
   m: bone([366, 522], [353, 660], [458, 586], [466, 708]),
+}
+
+// ---------- proporce podle 3D modelu: delší a rovné nohy, menší tlapy, plošší a vodorovnější hlava ----------
+/** klouby v postoji před touto úpravou a po ní */
+const WAS = { sho: [-274, 247], elb: [-216, 398], carp: [-262, 613], mcp: [-300, 694], hip: [343, 207], stifle: [333, 398], hock: [458, 586], mtp: [460, 707] } as const
+const NOW = { sho: [-273, 248], elb: [-211, 443], carp: [-196, 719], mcp: [-210, 803], hip: [343, 207], stifle: [329, 420], hock: [493, 632], mtp: [508, 803] } as const
+type Joint2 = keyof typeof WAS
+const stretched = (a: Joint2, b: Joint2, k = 1) => bone([...WAS[a]], [...WAS[b]], [...NOW[a]], [...NOW[b]], k)
+const LONGER = { h: stretched('sho', 'elb'), r: stretched('elb', 'carp'), f: stretched('hip', 'stifle'), t: stretched('stifle', 'hock') }
+/** paprsek tlapy: začátek záprstní (nártní) kosti, záprstní kloub, dva mezičlánkové klouby a špička drápu */
+export type Ray = [XY, XY, XY, XY, XY]
+/** 2.–5. prst, z vnější strany od nejvzdálenějšího po nejbližší; vlevo dřívější postoj, vpravo dnešní */
+const FORE_WAS: Ray[] = [
+  [[-271, 645], [-297, 689], [-316, 699], [-327, 714], [-343, 731]],
+  [[-278, 646], [-308, 691], [-332, 702], [-345, 720], [-365, 737]],
+  [[-281, 648], [-304, 696], [-327, 709], [-339, 726], [-359, 742]],
+  [[-271, 650], [-292, 699], [-310, 711], [-319, 727], [-336, 743]],
+]
+export const FORE_RAYS: Ray[] = [
+  [[-200, 737], [-208, 798], [-231, 811], [-246, 823], [-266, 833]],
+  [[-206, 738], [-217, 801], [-242, 812], [-261, 825], [-283, 839]],
+  [[-210, 740], [-214, 807], [-237, 819], [-254, 832], [-276, 843]],
+  [[-199, 742], [-202, 809], [-221, 821], [-235, 832], [-255, 843]],
+]
+const HIND_WAS: Ray[] = [
+  [[451, 627], [449, 701], [429, 713], [418, 729], [401, 747]],
+  [[455, 628], [456, 707], [432, 719], [420, 737], [401, 756]],
+  [[461, 629], [464, 710], [441, 724], [429, 743], [409, 761]],
+  [[468, 628], [474, 704], [456, 718], [446, 737], [429, 757]],
+]
+export const HIND_RAYS: Ray[] = [
+  [[489, 682], [497, 798], [477, 810], [464, 823], [445, 834]],
+  [[494, 683], [504, 801], [481, 814], [466, 828], [444, 840]],
+  [[500, 684], [513, 805], [491, 820], [477, 834], [455, 844]],
+  [[507, 683], [521, 800], [502, 815], [489, 829], [471, 841]],
+]
+/** palec (paspárek) na vnitřní straně přední tlapy, na zem nedosáhne; do mapování šlach nepatří,
+ *  protože v bočním pohledu leží přes ostatní prsty a stahoval by je k sobě */
+export const DEWCLAW: [XY, XY, XY, XY] = [[-210, 741], [-228, 765], [-236, 776], [-247, 786]]
+
+/** tlapy: zápěstí a hlezno jdou s předloktím a bércem, prsty jsou sevřenější; šlachy míří na stejné klouby jako kosti */
+const toes = (was: XY[], now: XY[]) => was.map(([x, y], i): [number, number, number, number] => [x, y, ...now[i]])
+const along = (m: Matrix, pts: XY[]) => pts.map(([x, y]): [number, number, number, number] => [x, y, ...mul(m, [x, y])])
+/** nízké zápěstí: od kloubu s předloktím k začátkům záprstních kostí */
+const CARPUS = bone([-262, 613], [-275, 647], [-196, 719], [-204, 740], 0.9)
+const TARSUS = stretched('hock', 'mtp', 0.9)
+const FORE_PAW = spline([
+  ...along(LONGER.r, [[-252, 576], [-226, 586], [-282, 590]]), ...along(CARPUS, [[-262, 613], [-236, 615], [-289, 623]]),
+  ...toes(FORE_WAS.flat(), FORE_RAYS.flat()),
+])
+const HIND_PAW = spline([
+  ...along(LONGER.t, [[447, 548], [480, 540]]), ...along(TARSUS, [[458, 586], [481, 565], [440, 596]]),
+  ...toes(HIND_WAS.flat(), HIND_RAYS.flat()),
+])
+/** delší hrudník a vyšší trny podle 3D modelu (řádky [x, y, nový x, y]): žebra 6.–13. sahají dál dozadu a celý
+ *  hřbet je o kus výš. Stejně se posunou svaly, které na žebrech a trnech leží. */
+const still = (pts: [number, number][]) => pts.map(([x, y]): [number, number, number, number] => [x, y, x, y])
+const THORAX = spline([
+  // těla obratlů: 4., 6., 8., 10., 12., 13. hrudní a 1., 3., 5., 7. bederní
+  [-189, 165, -179, 165], [-149, 157, -132, 156], [-109, 151, -85, 149], [-69, 147, -41, 145], [-29, 143, 6, 143], [-9, 141, 30, 141],
+  [24, 140, 62, 141], [86, 138, 116, 138], [149, 134, 170, 134], [216, 124, 228, 123],
+  // vrcholy trnů
+  [-236, 107, -236, 98], [-173, 104, -163, 95], [-135, 110, -117, 96], [-99, 119, -75, 100], [-66, 124, -40, 101], [-35, 122, -2, 101], [-17, 120, 25, 101],
+  // povrch hřbetu
+  [-167, 88, -163, 80], [-49, 104, -12, 86], [60, 104, 90, 86], [167, 96, 178, 86],
+  // těla žeber 5, 7, 9, 11, 12 a 13 a jejich konce
+  [-153, 203, -141, 203], [-141, 246, -135, 246], [-148, 292, -132, 292],
+  [-112, 197, -72, 197], [-98, 245, -55, 245], [-101, 295, -52, 295], [-124, 338, -92, 340],
+  [-71, 190, -14, 190], [-52, 236, 10, 236], [-50, 286, 16, 290], [-71, 326, -26, 330],
+  [-24, 182, 46, 182], [15, 226, 70, 226], [35, 272, 78, 272], [16, 307, 62, 310],
+  [3, 179, 68, 180], [46, 214, 90, 214], [67, 253, 95, 252], [49, 289, 90, 282],
+  [29, 172, 96, 170], [69, 199, 111, 199], [86, 229, 117, 220], [67, 259, 116, 240],
+  [34, 306, 62, 312],
+  // co zůstává: lopatka a krk, hrudní kost, břicho a pánev
+  ...still([[-300, 90], [-300, 190], [-248, 182], [-225, 209], [-228, 270], [-266, 282], [-229, 326], [-191, 348], [-152, 359], [-112, 360],
+    [-65, 358], [42, 368], [124, 336], [196, 302], [262, 292], [262, 120], [262, 200], [310, 86], [320, 190]]),
+])
+
+/** delší ocas, visí blíž u těla a končí níž */
+const TAIL = spline([
+  ...still([[262, 120], [262, 200], [300, 190]]),
+  [330, 126, 335, 128], [387, 151, 394, 149], [446, 198, 434, 192], [470, 270, 452, 262], [481, 400, 470, 394], [515, 513, 536, 580],
+])
+
+/** lebka je mělčí a čenich vodorovný */
+const FLAT_HEAD: Matrix = [1.01465, 0.0062, -0.03086, 0.67864, -0.2, -12.95]
+
+export const LIMB = {
+  s: BASE.s,
+  h: chain(LONGER.h, BASE.h),
+  r: chain(LONGER.r, BASE.r),
+  // zápěstní a zánártní kůstky jako tuhý celek; prsty se kreslí zvlášť
+  c: chain(CARPUS, BASE.c),
+  f: chain(LONGER.f, BASE.f),
+  t: chain(LONGER.t, BASE.t),
+  m: chain(TARSUS, BASE.m),
 }
 
 /** pánev: lopata kyčelní je strmější a kratší, sedací kost míří skoro vodorovně */
@@ -228,14 +324,26 @@ const byMatrix = (m: Matrix) => (x: number, y: number) => mul(m, [x, y])
 const FIT = {
   x: trunk, y: trunk, p: pelvis, q: tail,
   n: (x: number, y: number) => neck(...lift(x, y)),
-  d: (x: number, y: number) => mul(HEAD, [x, dome(x, y)]),
+  d: (x: number, y: number) => mul(RAISED, [x, dome(x, y)]),
   j: byMatrix(JAW),
-  s: (x: number, y: number) => mul(LIMB.s, onBlade(x, y)), h: byMatrix(LIMB.h), r: byMatrix(LIMB.r), c: byMatrix(LIMB.c),
-  f: byMatrix(LIMB.f), k: byMatrix(LIMB.f), t: byMatrix(LIMB.t), m: byMatrix(LIMB.m),
+  s: (x: number, y: number) => mul(BASE.s, onBlade(x, y)), h: byMatrix(BASE.h), r: byMatrix(BASE.r), c: byMatrix(BASE.c),
+  f: byMatrix(BASE.f), k: byMatrix(BASE.f), t: byMatrix(BASE.t), m: byMatrix(BASE.m),
 }
 
+const same = (x: number, y: number): XY => [x, y]
+const ADJUST: Record<keyof typeof FIT, (x: number, y: number) => XY> = {
+  x: THORAX, y: THORAX, p: same, q: TAIL, n: same, s: same, d: byMatrix(FLAT_HEAD), j: byMatrix(FLAT_HEAD),
+  h: byMatrix(LONGER.h), r: byMatrix(LONGER.r), f: byMatrix(LONGER.f), k: byMatrix(LONGER.f), t: byMatrix(LONGER.t),
+  c: FORE_PAW, m: HIND_PAW,
+}
+/** bod zapsaný v postoji před úpravou proporcí posune se svým úsekem těla */
+export const adjust = (seg: keyof typeof FIT, x: number, y: number): XY => ADJUST[seg](x, y)
+
 /** kam patří bod původní kresby, který drží s daným úsekem těla */
-export const fit = (seg: keyof typeof FIT, x: number, y: number): XY => FIT[seg](x, y)
+export const fit = (seg: keyof typeof FIT, x: number, y: number): XY => adjust(seg, ...FIT[seg](x, y))
+
+/** hlava jako celek pro kosti lebky */
+export const HEAD: Matrix = chain(FLAT_HEAD, RAISED)
 
 /** matice jako atribut transform */
 export const matrix = (m: Matrix) => `matrix(${m.map((v) => v.toFixed(5)).join(' ')})`

@@ -53,6 +53,10 @@ export interface MuscleSource {
   ten?: string[]
   apo?: string
   af?: string[]
+  /** samostatná blána (povázka): kreslí se průsvitně, nestahuje se */
+  sheet?: 1
+  /** směr vláken blány ve stupních; bez uvedení od začátku k úponu */
+  fa?: number
   pale?: string[]
   ax?: string
   sep?: string
@@ -156,13 +160,13 @@ const PK: MuscleSource[] = [
  also:{flow:0,a:'=p409,224 =f406,258 =f396,302 =f382,346 =t373,389~0.2 =t370,421~0.45',b:'=p422,219 =f433,256 =f432,304 =f419,354 =t404,399~0.2 =t390,432~0.65',oc:'=p413,211',ten:['=t380,432~0.6 =t373,437~0.6'],w0:8,w1:3},
  z:'spodní strana sedacího hrbolu',u:'přední bříško na vnitřní kondyl stehenní kosti, zadní na vnitřní kondyl holenní',f:'Natahuje kyčel a ohýbá koleno.'},
 {id:'rf',med:2,sp:1,lat:'m. rectus femoris',l:2,act:{hip:22,stifle:32},
- a:'=p317,197 =f300,232 =f289,274 =f288,318 =f293,354 =f299,377',b:'=p323,206 =f321,250 =f318,295 =f313,334 =f308,362 =f304,377',
+ a:'=p317,197 =f293,233 =f273,275 =f270,318 =f279,355 =f296,379',b:'=p323,206 =f321,250 =f318,295 =f313,334 =f308,362 =f304,377',
  ten:['=f301,383 =k303,394'],w0:11,w1:7,
  z:'tělo kosti kyčelní před kloubní jamkou',u:'na čéšku a čéškovým vazem na hrbol holenní kosti',f:'Natahuje koleno a ohýbá kyčel.'},
 {id:'vas',lat:'m. vastus lateralis',l:2,act:{stifle:40},bk:.8,
- a:'=f350,198 =f332,216 =f313,251 =f301,293 =f297,328 =f297,352',b:'=f369,209 =f367,235 =f359,276 =f348,322 =f336,352 =f322,372',oc:'=f362,196',ic:'=f300,363 =f311,373',
+ a:'=f350,198 =f322,216 =f298,251 =f280,293 =f277,330 =f286,355',b:'=f369,209 =f367,235 =f359,276 =f348,322 =f336,352 =f322,372',oc:'=f362,196',ic:'=f300,363 =f311,373',
  ten:[],w0:12,w1:10,
- apo:'=f299,342 =k292,364~0.55 =k294,390 =k299,405 =k312,405 =k320,391 =k327,372~0.55 =f337,348',
+ apo:'=f282,342 =k284,364~0.55 =k294,390 =k299,405 =k312,405 =k320,391 =k327,372~0.55 =f337,348',
  z:'horní část stehenní kosti zvenku',u:'na čéšku a čéškovým vazem na hrbol holenní kosti',f:'Natahuje koleno. Celý čtyřhlavý sval je jeho nejsilnější natahovač.'},
 {id:'acc',lin:1,lat:'m. abductor cruris caudalis',l:2,act:{stifle:-12},
  a:'=p404,197 =f428,232 =f438,279 =f440,332 =t438,382~0.4 =t440,430 =t439,470 =t428,514',b:'=p411,194 =f437,229 =f448,278 =f449,332 =t447,384~0.4 =t447,432 =t445,472 =t434,520',ic:'=t431,526',
@@ -212,7 +216,6 @@ const PK: MuscleSource[] = [
  z:'spona pánevní',u:'hřeben holenní kosti zevnitř, povázka bérce a přídatnou šlachou patní hrbol',f:'Přitahuje končetinu, natahuje kyčel, ohýbá koleno a natahuje hlezno.'},
 {id:'tfl',lat:'m. tensor fasciae latae',l:1,act:{hip:25,stifle:10},bk:.5,
  a:'=p236,139 =p240,173 =p253,212 =f267,254 =f281,296 =f292,332 =f300,353',b:'=p247,136 =p270,160 =p299,180 =p327,199 =f351,214',ic:'=f296,326 =f300,283 =f309,246 =f330,229',
- apo:'=f343,219 =f352,248 =f351,292 =f356,336 =f368,372 =f380,402 =f372,426 =f352,434 =f332,428 =k316,420 =k303,408 =k300,394 =k305,382 =f300,366 =f296,350 =f291,322 =f297,280 =f306,245 =f326,230',af:['=f297,326 =f301,362 =k312,392','=f301,292 =f309,350 =k317,394','=f309,257 =f321,330 =k321,396','=f325,236 =f337,312 =f330,392','=f340,234 =f354,318 =f356,388'],ax:'=f302,342 =k305,390',
  z:'hrbol kyčelní kosti (tuber coxae)',u:'do stehenní a bércové povázky',f:'Napíná stehenní povázku, ohýbá kyčel a natahuje koleno.'},
 {id:'glm',lat:'m. gluteus medius',l:1,act:{hip:-28},bk:.6,
  a:'=p231,108 =p246,95 =p272,90 =p303,101 =p330,133 =p348,165 =f359,192',b:'=p234,148 =p253,160 =p279,173 =p306,188 =p328,201 =f343,207 =f353,206',oc:'=p225.5,127',
@@ -230,11 +233,15 @@ const PK: MuscleSource[] = [
  af:['=f338,348 =k318,402 =t332,430','=f347,382 =t342,424 =t358,452','=f360,404 =t372,446 =t396,478','=t378,428 =t394,462 =t412,492'],
  sep:'=p398,166 =p413,198 =f419,246 =f417,300 =f413,350 =f414,400 =t421,450 =t429,494',ten:['=t434,507 =t450,532 =t464,548 =m475,561 =m482,568'],w0:4,w1:2.2,
  z:'přední část na sakrotuberálním vazu, zadní na sedacím hrbolu',u:'povázkami na čéšku, čéškový vaz a hřeben holenní kosti, přídatnou šlachou na patní hrbol',f:'Natahuje kyčel a hlezno. Přední část natahuje koleno, zadní ho ohýbá.'},
+{id:'fl',sheet:1,lat:'fascia lata',l:1,act:{},bk:0,
+ a:'p257,193 p191,240 f191,240 f192,315 k205,371 k222,389',b:'p406,217 f359,253 f332,312 f290,362 k235,391',oc:'p301,165',
+ z:'m. tensor fasciae latae a povázka hýžďové krajiny',u:'čéška; dál přechází do povázky bérce',
+ f:'Pevná povázka na zevní straně stehna. Napíná ji m. tensor fasciae latae, který přes ni pomáhá ohýbat kyčel a natahovat koleno.'},
 {id:'sarc',med:1,lin:1,lat:'m. sartorius (pars caudalis)',l:4,act:{hip:22,stifle:-14},bk:.8,
  a:'=p236,128 =p237,150 =p246,179 =f260,222 =f276,265 =f292,309 =f307,353 =t319,392~0.6 =t330,430',b:'=p249,121 =p254,146 =p264,175 =f277,218 =f293,261 =f309,305 =f325,349 =t339,388~0.6 =t347,427',ic:'=t338,435',oc:'=p241,118',
  z:'hřeben a přední spodní trn kosti kyčelní, bederní povázka',u:'pod kolenem do povázky, zevnitř k hřebeni holenní kosti',f:'Ohýbá kyčel a koleno.'},
 {id:'sar',med:1,lin:1,lat:'m. sartorius (pars cranialis)',l:1,act:{hip:26,stifle:10},bk:.8,
- a:'=p240,113 =p229,139 =p232,176 =f245,216 =f261,258 =f276,300 =f290,342 =f300,380 =k306,402',b:'=p252,117 =p243,139 =p248,174 =f261,213 =f277,255 =f292,297 =f305,340 =f313,377 =k317,399',ic:'=k311,409',oc:'=p247,108',
+ a:'=p240,113 =p229,139 =p232,176 =f236,216 =f249,258 =f258,300 =f270,342 =f288,380 =k303,403',b:'=p252,117 =p243,139 =p248,174 =f254,213 =f267,255 =f276,297 =f289,340 =f304,378 =k315,401',ic:'=k309,410',oc:'=p247,108',
  z:'hřeben a přední spodní trn kosti kyčelní, bederní povázka',u:'do povázky nad kolenem',f:'Ohýbá kyčel a natahuje koleno.'},
 ]
 

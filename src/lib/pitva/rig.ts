@@ -1,6 +1,6 @@
 // Klouby a pohyb: kam se posune který bod kresby, když se ohne kloub nebo páteř.
 // Pes stojí bokem, hlavou vlevo. Kladný úhel = po směru hodin.
-import { LIMB, fit, mul } from './pose'
+import { LIMB, adjust, fit, mul } from './pose'
 
 export type XY = [number, number]
 
@@ -44,10 +44,11 @@ export const joints = (pts: Pt[]): Joint[] => [
 const FR: Record<string, [Seg, number, number, number, number, number, number]> = {F:['f',298,178,-50,184,.965,.262],T:['t',248,362,118,160,.805,-.594],M:['m',366,522,-13,134,.995,.097]};
 /** "h-250,300" nebo "t340,374~.4" (bod sleduje bérec jen ze 40 %, zbytek drží se stehnem);
  *  souřadnice jsou v původní kresbě, do postoje podle předlohy je převede fit().
- *  "=t400,480" je naopak bod zadaný rovnou v tom postoji (svaly kreslené přímo nad dnešní kostru) */
-export function P(s: string): Pt {const posed=s[0]==='=',t=posed?s.slice(1):s,[xy,w]=t.slice(1).split('~'),[x,y]=xy.split(',').map(Number),r=FR[t[0]],o=w===undefined?null:+w;
-  const[b,px,py]:[Seg,number,number]=r?[r[0],r[1]+r[3]*x+r[5]*y,r[2]+r[4]*x+r[6]*y]:[t[0] as Seg,x,y];const[fx,fy]=posed?[px,py]:fit(b,px,py);
-  return{b,x:fx,y:fy,w:o,ox:posed?fx:px,oy:posed?fy:py}}
+ *  "=t400,480" je naopak bod zadaný rovnou v postoji (svaly kreslené přímo nad kostru); na dnešní proporce ho posune adjust();
+ *  "!x10,200" už je dnešní poloha (spočítaná z vyhlazených žeber) a nepřevádí se */
+export function P(s: string): Pt {const mark=s[0]==='='||s[0]==='!'?s[0]:'',t=s.slice(mark.length),[xy,w]=t.slice(1).split('~'),[x,y]=xy.split(',').map(Number),r=FR[t[0]],o=w===undefined?null:+w;
+  const[b,px,py]:[Seg,number,number]=r?[r[0],r[1]+r[3]*x+r[5]*y,r[2]+r[4]*x+r[6]*y]:[t[0] as Seg,x,y];const[fx,fy]=mark==='!'?[px,py]:mark?adjust(b,px,py):fit(b,px,py);
+  return{b,x:fx,y:fy,w:o,ox:px,oy:py}}
 export const L = (s?: string): Pt[] => (s ? s.split(' ').map(P) : [])
 
 export function rot([x,y]: XY, [cx,cy]: XY, d: number): XY {if(!d)return[x,y];const r=d*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return[cx+(x-cx)*c-(y-cy)*s,cy+(x-cx)*s+(y-cy)*c]}

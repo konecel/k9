@@ -12,7 +12,7 @@ const LAYERS = [
   { label: 'Vnitřní strana', to: showMedial },
   { label: 'Jen kostra', to: bonesOnly },
 ]
-const LEGEND = [['#83301f', 'sval'], ['#e8741f', 'stahuje se'], ['#4f7ecb', 'protahuje se']]
+const LEGEND = [['#ad351b', 'sval'], ['#f29a1f', 'stahuje se'], ['#4f7ecb', 'protahuje se']]
 const zoomCls = 'flex h-[42px] w-[42px] items-center justify-center rounded-full border border-line bg-white/90 hover:bg-paper disabled:opacity-40'
 const dot = (color: string) => <i className="mr-1 inline-block h-2.5 w-2.5 rounded-full" style={{ background: color }} />
 
@@ -136,7 +136,7 @@ export default function PitvaPage() {
             </>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button disabled={!muscle} onClick={() => viewer.current?.contract()}>Stáhnout sval</Button>
+            <Button disabled={!muscle || Boolean(muscle.sheet)} onClick={() => viewer.current?.contract()}>Stáhnout sval</Button>
             <Button variant="ghost" disabled={!muscle} onClick={() => setState(cut)}>Odpreparovat</Button>
             <Button variant="ghost" disabled={!removed.length} onClick={() => setState(undo)}>Vrátit poslední</Button>
           </div>

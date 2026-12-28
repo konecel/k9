@@ -1,5 +1,5 @@
 // Kostra a obrys psa jako SVG, po vrstvách: svaly se kreslí mezi ně.
-import { HEAD as SKULL, JAW_OPEN, LIMB, fit, matrix } from './pose'
+import { DEWCLAW, FORE_RAYS, HEAD as SKULL, HIND_RAYS, JAW_OPEN, LIMB, fit, matrix, type Ray } from './pose'
 import { bump, dip, ell, facet, groove, pit, relief, ridge, type Look } from './relief'
 import { J, L, P, REST, backShare, curve, d, neckShare, tr, type Angles, type Seg, type XY, hipShift } from './rig'
 
@@ -59,24 +59,7 @@ function long(x1: number, y1: number, x2: number, y2: number, a: number, s: numb
   const q=(t: number, w: number)=>(x1+ux*t*T-uy*w).toFixed(1)+' '+(y1+uy*t*T+ux*w).toFixed(1);a/=2;s/=2;b/=2;
   return`M${q(0,a)}C${q(.2,a)} ${q(.22,s)} ${q(.5,s)}C${q(.78,s)} ${q(.8,b)} ${q(1,b)}C${q(1.09,b/2)} ${q(1.09,-b/2)} ${q(1,-b)}C${q(.8,-b)} ${q(.78,-s)} ${q(.5,-s)}C${q(.22,-s)} ${q(.2,-a)} ${q(0,-a)}C${q(-.09,-a/2)} ${q(-.09,a/2)} ${q(0,a)}Z`}
 
-// ---------- prsty stojící tlapy (souřadnice rovnou v postoji, nepřevádějí se) ----------
-/** paprsek tlapy: začátek záprstní (nártní) kosti, záprstní kloub, dva mezičlánkové klouby a špička drápu */
-type Ray = [XY, XY, XY, XY, XY]
-/** 2.–5. prst, z vnější strany od nejvzdálenějšího po nejbližší; šlachy v muscles.ts a hk.ts míří na tyto klouby */
-const FORE_RAYS: Ray[] = [
-  [[-271, 645], [-297, 689], [-316, 699], [-327, 714], [-343, 731]],
-  [[-278, 646], [-308, 691], [-332, 702], [-345, 720], [-365, 737]],
-  [[-281, 648], [-304, 696], [-327, 709], [-339, 726], [-359, 742]],
-  [[-271, 650], [-292, 699], [-310, 711], [-319, 727], [-336, 743]],
-]
-const HIND_RAYS: Ray[] = [
-  [[451, 627], [449, 701], [429, 713], [418, 729], [401, 747]],
-  [[455, 628], [456, 707], [432, 719], [420, 737], [401, 756]],
-  [[461, 629], [464, 710], [441, 724], [429, 743], [409, 761]],
-  [[468, 628], [474, 704], [456, 718], [446, 737], [429, 757]],
-]
-/** palec (paspárek) na vnitřní straně přední tlapy, na zem nedosáhne */
-const DEWCLAW: [XY, XY, XY, XY] = [[-282, 650], [-299, 670], [-307, 680], [-318, 689]]
+// ---------- prsty stojící tlapy (klouby jsou v pose.ts, šlachy v muscles.ts a hk.ts míří na tytéž) ----------
 /** vzadu ležící paprsky jsou tmavší */
 const TONE = [.72, .86, 1, 1]
 
@@ -109,7 +92,7 @@ function digits(rays: Ray[], medial: boolean, dewclaw?: [XY, XY, XY, XY]) {
 /** hrudní obratle: střed, sklon trnu a výška jeho vrcholu */
 const THORACIC: [number, number, number, number][] = [[-344,160,16,70],[-326,147,19,59],[-306,136,20,54],[-285,127,22,53],[-262,120,22,55],[-238,115,22,60],[-213,112,20,67],[-187,110,18,74],[-160,110,15,80],[-133,111,9,85],[-105,112,1,86],[-77,113,-4,87],[-49,113,-6,88]]
 /** konec kostěného žebra a konec jeho chrupavky (poslední žebro je volné) */
-const RIB_END: [number, number, number, number][] = [[-330,262,-322,284],[-306,292,-306,310],[-280,316,-285,336],[-253,336,-262,358],[-226,354,-240,374],[-198,366,-215,389],[-168,372,-195,397],[-136,372,-170,402],[-104,366,-150,405],[-76,352,-96,378],[-50,330,-68,357],[-28,304,-40,327],[-12,270,-6,283]]
+const RIB_END: [number, number, number, number][] = [[-330,262,-322,284],[-306,292,-306,310],[-280,316,-285,336],[-253,336,-262,358],[-226,354,-240,374],[-198,366,-215,389],[-168,372,-195,397],[-136,372,-170,402],[-104,366,-150,405],[-76,352,-96,378],[-50,330,-68,357],[-28,304,-40,327],[-12,270,-20,290]]
 /** průběh kostěné části i-tého žebra (od 0) */
 export const RIBS: XY[][] = RIB_END.map(([ex, ey], i) => {
   const hx = THORACIC[i][0], hy = THORACIC[i][1] + 10, bulge = 34 * Math.min(1, (i + 1) / 5)
@@ -120,17 +103,44 @@ const STERNUM: XY[] = [[-336,270],[-322,284],[-306,310],[-285,336],[-262,358],[-
 /** žeberní oblouk od hrudní kosti nahoru k 12. žebru */
 const ARCH: XY[] = [[-150,405],[-122,396],[-96,378],[-68,357],[-40,327]]
 
+/** proloží zprohýbanou čárou jednu kubickou křivku (konce zůstávají), aby žebra po deformaci zůstala hladká */
+function fair(p: XY[]): XY[] {
+  const n = p.length - 1, len = [0]
+  for (let i = 1; i <= n; i++) len.push(len[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]))
+  const t = len.map((l) => l / len[n]), ends = (k: 0 | 1, v: number) => (1 - v) ** 3 * p[0][k] + v ** 3 * p[n][k]
+  const w1 = t.map((v) => 3 * v * (1 - v) ** 2), w2 = t.map((v) => 3 * v * v * (1 - v))
+  const sum = (u: number[], v: number[]) => u.reduce((o, x, i) => o + x * v[i], 0)
+  const s11 = sum(w1, w1), s12 = sum(w1, w2), s22 = sum(w2, w2), det = s11 * s22 - s12 * s12
+  // dva řídicí body nejmenšími čtverci, zvlášť pro x a pro y
+  const [x, y] = ([0, 1] as const).map((k) => {
+    const rest = p.map((q, i) => q[k] - ends(k, t[i])), r1 = sum(w1, rest), r2 = sum(w2, rest)
+    const c1 = (s22 * r1 - s12 * r2) / det, c2 = (s11 * r2 - s12 * r1) / det
+    return t.map((v, i) => ends(k, v) + w1[i] * c1 + w2[i] * c2)
+  })
+  return x.map((v, i) => [v, y[i]])
+}
+
+const rest = (pts: XY[]) => fair(curve(pts).map(([x, y]) => fit('x', x, y)))
+/** vyhlazená žebra v dnešní poloze; drží se jich i mezižeberní svaly a značky úponů */
+export const RIB_CURVES: XY[][] = RIBS.map(rest)
+
 function ribcage(a: Angles) {
-  const at = (pts: XY[]) => d(curve(pts).map(([x, y]) => {
-    const [fx, fy] = fit('x', x, y)
-    return tr({ b: 'x', x: fx, y: fy, w: null }, a)
-  }))
+  const pose = (pts: XY[]) => d(pts.map(([x, y]) => tr({ b: 'x', x, y, w: null }, a)))
+  const at = (pts: XY[]) => pose(rest(pts))
+  const arch = rest(ARCH)
+  // chrupavky 9.–12. žebra dosedají na žeberní oblouk, proto se jejich konec přitáhne k vyhlazené křivce
+  const onto = (pts: XY[]): XY[] => {
+    const [ex, ey] = pts[pts.length - 1]
+    const [nx, ny] = arch.reduce((best, q) => (Math.hypot(q[0] - ex, q[1] - ey) < Math.hypot(best[0] - ex, best[1] - ey) ? q : best))
+    return pts.map(([x, y], k) => [x + ((nx - ex) * k) / (pts.length - 1), y + ((ny - ey) * k) / (pts.length - 1)])
+  }
   // protější žebra jsou vzadu ve stínu
-  let h = `<g opacity=".55" transform="translate(13 -4)">${RIBS.map((r) => line(at(r), '#6d6a62', 5.4, 1) + line(at(r), '#bdb8aa', 2.4, 1, -.6, -.8)).join('')}</g>`
-  h += rod(at(ARCH), 7.2, CART_ROD)
+  let h = `<g opacity=".55" transform="translate(13 -4)">${RIB_CURVES.map(pose).map((r) => line(r, '#6d6a62', 5.4, 1) + line(r, '#bdb8aa', 2.4, 1, -.6, -.8)).join('')}</g>`
+  h += rod(pose(arch), 7.2, CART_ROD)
   RIB_END.forEach(([jx, jy, cx, cy], i) => {
-    h += rod(at([[jx, jy], [(jx + cx) / 2 - 3, (jy + cy) / 2 + 3], [cx, cy]]), 6.8, CART_ROD)
-    h += rod(at(RIBS[i]), 7.6, BONE_ROD)
+    const cartilage = rest([[jx, jy], [(jx + cx) / 2 - 3, (jy + cy) / 2 + 3], [cx, cy]])
+    h += rod(pose(i >= 8 && i < 12 ? onto(cartilage) : cartilage), 6.8, CART_ROD)
+    h += rod(pose(RIB_CURVES[i]), 7.6, BONE_ROD)
   })
   for (let i = 1; i < STERNUM.length; i++) {
     const [p, q] = [STERNUM[i - 1], STERNUM[i]]
@@ -480,12 +490,13 @@ function hindLimb(a: Angles, medial: boolean) {
 /** protější končetiny: pes mírně vykročený, takže jsou za bližšími vidět */
 function farLimbs(a: Angles) {
   const rest = { ...REST, back: a.back }
-  const fore: Angles = { ...rest, scap: -10, elb: -16, carp: 30 }, hind: Angles = { ...rest, hip: 35, stifle: -14, hock: 6 }
+  // pes stojí zpříma, protější nohy jsou skoro schované za bližšími a jen o kus výš
+  const fore: Angles = { ...rest, scap: -2, carp: 6 }, hind: Angles = { ...rest, hip: 2, stifle: -1 }
   // lopatka protější nohy je schovaná za hrudníkem, kreslí se jen od ramene dolů
   toneNow = .7
   const front = foreLimb(fore, false, false), leg = hindLeg(hind, false)
   toneNow = 1
-  return `<g opacity=".88">${g('translate(-3 -13)', front)}${g('translate(-8 13)', leg.thigh + leg.shank)}</g>`
+  return `<g opacity=".88">${g('translate(6 -36)', front)}${g('translate(-15 -37)', leg.thigh + leg.shank)}</g>`
 }
 
 /** jako v předloze: kosti u země zvolna mizí v pozadí */
@@ -498,8 +509,8 @@ const FOG: Layer = {
 
 /** měkké stíny pod tlapami, ať pes stojí na zemi: střed, šířka a síla */
 const SOLES = {
-  fore: [[-326, 745, 74, 1], [-190, 728, 64, .7]],
-  hind: [[436, 762, 74, 1], [188, 737, 64, .7]],
+  fore: [[-240, 844, 66, 1], [-232, 808, 56, .7]],
+  hind: [[478, 846, 66, 1], [420, 808, 56, .7]],
 }
 const floor = (view: View, medial: boolean) => {
   const spots = view === 'all' ? [...SOLES.fore, ...SOLES.hind] : view === 'hk' ? SOLES.fore.slice(0, 1) : view === 'pk' ? SOLES.hind.slice(0, 1) : []
@@ -533,7 +544,7 @@ export function skeleton(a: Angles, view: View, medial: boolean): Layer[] {
     z: -20,
     html: `<defs><linearGradient id="pitva-bone" x1="0" y1="0" x2="1" y2=".55"><stop offset="0" stop-color="#cdc5b2"/><stop offset=".3" stop-color="#fffcf4"/><stop offset=".66" stop-color="#ece6d6"/><stop offset="1" stop-color="#aba38f"/></linearGradient>`
       // perleťový lesk povázek
-      + `<linearGradient id="pitva-fascia" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#d9c7a7"/><stop offset=".35" stop-color="#c2a985"/><stop offset=".6" stop-color="#d2bc99"/><stop offset="1" stop-color="#a48d6c"/></linearGradient></defs>`
+      + `<linearGradient id="pitva-fascia" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#f4eef0" stop-opacity=".8"/><stop offset=".3" stop-color="#d9cfd8" stop-opacity=".5"/><stop offset=".5" stop-color="#fbf7f5" stop-opacity=".72"/><stop offset=".74" stop-color="#d3c8d2" stop-opacity=".42"/><stop offset="1" stop-color="#ece3e4" stop-opacity=".64"/></linearGradient></defs>`
       + `<path class="skin" d="${d(curve(outline.concat([outline[0]])))}Z" fill="#ffffff" fill-opacity="${medial ? .14 : 0}" stroke="#56616a" stroke-opacity="${medial ? .4 : 0}" stroke-width="1.5"/>`,
   }
   const backdrop: Layer = { key: 'bg', z: -30, html: BACKDROP + floor(view, medial) }

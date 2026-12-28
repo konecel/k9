@@ -371,7 +371,7 @@ function renderMuscle(outline: string, light: string, dark: string, tips: Tip[],
       const crease = 1 - Math.min(.3, Math.max(0, (around[(y >> 1) * hw + (x >> 1)] - height[i]) / (S * 7)))
       const strand = fibre[i]
       const lit = (.34 + .9 * facing) * crease * (1 + strand * (strand > 0 ? .13 : .2)) * (.95 + noise(ux * .8, uy * .8) * .1) * (.93 + noise(ux / 11, uy / 11) * .14)
-      // šlacha: podíl béžové u konce svalu, s roztřepeným okrajem
+      // šlacha: podíl stříbřité bílé u konce svalu, s roztřepeným okrajem
       let tendon = 0
       for (const t of tips) {
         const u = ((ux - t.x) * t.dx + (uy - t.y) * t.dy) / t.len + (noise(ux / 8 + 9, uy / 8) - .5) * .26 + strand * .16
@@ -382,15 +382,15 @@ function renderMuscle(outline: string, light: string, dark: string, tips: Tip[],
       let keep: number, r: number, g: number, b: number
       if (lit <= 1) {
         keep = (1 - tendon) * lit
-        r = 196 * tendon * lit + 24 * (1 - lit)
-        g = 164 * tendon * lit + 3 * (1 - lit)
-        b = 128 * tendon * lit + 2 * (1 - lit)
+        r = 217 * tendon * lit + 24 * (1 - lit)
+        g = 209 * tendon * lit + 3 * (1 - lit)
+        b = 202 * tendon * lit + 2 * (1 - lit)
       } else {
         const w = (lit - 1) * .5
         keep = (1 - tendon) * (1 - w)
-        r = 196 * tendon * (1 - w) + 255 * w
-        g = 164 * tendon * (1 - w) + 205 * w
-        b = 128 * tendon * (1 - w) + 185 * w
+        r = 217 * tendon * (1 - w) + 255 * w
+        g = 209 * tendon * (1 - w) + 205 * w
+        b = 202 * tendon * (1 - w) + 185 * w
       }
       const toward = nx * hx + ny * hy + hz / len
       const spot = toward > .8 ? Math.pow(toward, 22) * .16 : 0
