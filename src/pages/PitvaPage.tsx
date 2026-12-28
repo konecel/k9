@@ -84,7 +84,7 @@ export default function PitvaPage() {
           </div>
           <div className="relative">
             <svg ref={svg} viewBox="120 50 360 660" role="img" aria-label="Boční pohled na psa" className={`block w-full touch-none select-none rounded-lg [&_.lab]:cursor-pointer [&_.mus]:cursor-grab ${hasInside(region) ? 'h-[62vh]' : 'h-[min(62vh,90vw)]'}`} />
-            <div className="absolute right-0 bottom-0 flex flex-col gap-1.5">
+            <div className={`absolute right-0 bottom-0 flex gap-1.5 ${hasInside(region) ? 'flex-col' : 'flex-row'}`}>
               <button type="button" aria-label="Přiblížit" className={`${zoomCls} text-xl`} disabled={zoom >= MAX_ZOOM} onClick={() => viewer.current?.zoomStep(1.6)}>+</button>
               <button type="button" aria-label="Oddálit" className={`${zoomCls} text-xl`} disabled={zoom === 1} onClick={() => viewer.current?.zoomStep(1 / 1.6)}>−</button>
               <button type="button" aria-label="Zobrazit celý výřez" className={`${zoomCls} text-xs`} disabled={zoom === 1} onClick={() => viewer.current?.resetZoom()}>Vše</button>
@@ -110,6 +110,7 @@ export default function PitvaPage() {
                 <dt className="text-muted">{marking && dot(SPOT.o)}Začátek</dt><dd>{muscle.z}</dd>
                 <dt className="text-muted">{marking && muscle.att!.i.length > 0 && dot(SPOT.i)}Úpon</dt><dd>{muscle.u}</dd>
                 <dt className="text-muted">Co dělá</dt><dd>{muscle.f}</dd>
+                {muscle.n && <><dt className="text-muted">Inervace</dt><dd>{muscle.n}</dd></>}
               </dl>
               {muscle.att && (
                 <button

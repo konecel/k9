@@ -32,6 +32,8 @@ export interface MuscleSource {
   reg?: Region[]
   /** latinský název */
   lat: string
+  /** inervace, pokud je doplněná */
+  n?: string
   /** pohled zvenku: 1 povrchová, 2 střední, 3 hluboká vrstva; 4 = sval je vidět jen zevnitř */
   l: 1 | 2 | 3 | 4
   /** je vidět při pohledu zevnitř: 1 na povrchu, 2 pod povrchovými */

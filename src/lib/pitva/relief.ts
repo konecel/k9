@@ -55,9 +55,9 @@ export const dip = (d: string, h = 4, s = 6, k = 0): Mark => ({ d, h: -h, s, k }
 
 /** barva materiálu, teplejší odstín pro skvrny a jak moc se leskne */
 const MATERIAL: Record<Material, [number[], number[], number]> = {
-  bone: [[241, 236, 223], [222, 206, 170], 34],
+  bone: [[224, 214, 191], [196, 178, 140], 34],
   tooth: [[249, 247, 238], [231, 217, 178], 90],
-  cart: [[201, 214, 220], [176, 194, 204], 50],
+  cart: [[232, 229, 227], [211, 204, 202], 50],
   claw: [[160, 142, 114], [112, 94, 74], 70],
 }
 /** obrázkových bodů na jednotku kresby; drobné tvary jsou ostřejší, protože na ně se přibližuje */
@@ -457,9 +457,9 @@ function key(text: string) {
 }
 
 /** plochá podoba, která je vidět, než se obrázek dopočítá */
-const FLAT: Record<Material, string> = { bone: 'url(#pitva-bone)', tooth: '#fffaf0', cart: '#c9dde8', claw: '#a99c82' }
+const FLAT: Record<Material, string> = { bone: 'url(#pitva-bone)', tooth: '#fffaf0', cart: '#e8e4e2', claw: '#a99c82' }
 function flat(paths: string[], { w, mat = 'bone', tone = 1 }: Look) {
-  const color = tone < .8 ? '#aaa493' : tone < 1 ? '#c8c2b2' : FLAT[mat]
+  const color = tone < .8 ? '#978d75' : tone < 1 ? '#b4aa91' : FLAT[mat]
   return paths.map((d) => (w ? `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>` : `<path d="${d}" fill="${color}"/>`)).join('')
 }
 
