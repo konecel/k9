@@ -8,7 +8,7 @@ const along = (rib: XY[], f: number): XY => rib[Math.round(f * (rib.length - 1))
 /** mezižeberní prostory: pruh mezi sousedními žebry, o `inset` užší z každé strany */
 const spaces = (inset: number, top: number, end: number): Belly[] =>
   RIB_CURVES.slice(1).map((next, i) => {
-    const edge = (rib: XY[], dx: number, to = end) => [top, top + (to - top) * .33, top + (to - top) * .66, to].map((f) => along(rib, f)).map(([x, y]) => `!x${(x + dx).toFixed(0)},${y.toFixed(0)}`).join(' ')
+    const edge = (rib: XY[], dx: number, to = end) => [top, top + (to - top) * .33, top + (to - top) * .66, to].map((f) => along(rib, f)).map(([x, y]) => `#x${(x + dx).toFixed(0)},${y.toFixed(0)}`).join(' ')
     // poslední žebro je volné a krátké: prostor u něj končí před ohybem, jinak by se okraje překřížily
     const to = i === RIB_CURVES.length - 2 ? end - .34 : end
     return { a: edge(RIB_CURVES[i], inset, to), b: edge(next, -inset, to) }

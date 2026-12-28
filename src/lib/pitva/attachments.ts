@@ -8,7 +8,7 @@ import { RIB_CURVES } from './skeleton'
 const rib = (i: number, f: number) => {
   const c = RIB_CURVES[i]
   const [x, y] = c[Math.round(f * (c.length - 1))]
-  return `!x${x.toFixed(0)},${y.toFixed(0)}`
+  return `#x${x.toFixed(0)},${y.toFixed(0)}`
 }
 /** kousek žebra jako krátká čára */
 const onRib = (i: number, f: number) => `${rib(i, f - 0.05)} ${rib(i, f + 0.05)}`

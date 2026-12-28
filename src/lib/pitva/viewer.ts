@@ -3,7 +3,6 @@ import { surface, type Tip } from './relief'
 import { MUSCLES, shape, spotPath, type Muscle } from './drawing'
 import { L, REST, curve, d, mix, tr, type Angles, type Joint, type XY } from './rig'
 import { skeleton, type Layer } from './skeleton'
-import type { Region } from './muscles'
 import { depth, inView, shown, type Selection, type View } from './state'
 
 interface Callbacks {
@@ -16,23 +15,14 @@ export const MAX_ZOOM = 6
 interface Box { x: number; y: number; w: number; h: number }
 /** výřez každé oblasti v klidu; při přiblížení se měří od něj */
 const BOXES: Record<View, Box> = {
-  all: { x: -704, y: -102, w: 1270, h: 970 },
-  hl: { x: -694, y: -102, w: 548, h: 430 },
-  tr: { x: -404, y: -2, w: 878, h: 390 },
-  hk: { x: -446, y: -28, w: 558, h: 892 },
-  pk: { x: 140, y: 72, w: 432, h: 796 },
+  all: { x: -690, y: -138, w: 1396, h: 1012 },
+  hl: { x: -684, y: -138, w: 560, h: 420 },
+  tr: { x: -300, y: 10, w: 880, h: 380 },
+  hk: { x: -424, y: 20, w: 500, h: 852 },
+  pk: { x: 280, y: 28, w: 420, h: 844 },
 }
 /** pohled zevnitř ukazuje jen samotnou končetinu */
-const INSIDE: Partial<Record<View, Box>> = { hk: { x: -344, y: 68, w: 248, h: 796 }, pk: BOXES.pk }
-
-/** popisky směrů na holé kostře: slovo, místo v kresbě (hlava vlevo), na kterou stranu od místa se píše
- *  a ke které části psa patří (ukáže se jen s ní) */
-const DIRS: [string, number, number, -1 | 0 | 1, Region][] = [
-  ['Rostral', -700, 92, 1, 'hl'], ['Ventral', -596, 138, 0, 'hl'], ['Caudal', -428, -34, 1, 'hl'],
-  ['Dorsal', -10, 40, 0, 'tr'], ['Ventral', -24, 452, 0, 'tr'],
-  ['Cranial', -226, 566, -1, 'hk'], ['Caudal', -148, 566, 1, 'hk'], ['Dorsal', -258, 750, -1, 'hk'], ['Palmar', -156, 750, 1, 'hk'],
-  ['Proximal', 246, 222, 0, 'pk'], ['Distal', 246, 450, 0, 'pk'], ['Dorsal', 448, 748, -1, 'pk'], ['Plantar', 532, 692, 1, 'pk'],
-]
+const INSIDE: Partial<Record<View, Box>> = { hk: { x: -308, y: 28, w: 250, h: 844 }, pk: BOXES.pk }
 
 /** poutko (retinaculum) na zápěstí: bílý pruh, pod kterým probíhají šlachy; drží se vřetenní kosti */
 const BAND = L('!r-201,705 !r-181,702 !r-158,703 !r-156,710 !r-179,712 !r-200,712')
@@ -167,8 +157,6 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
   let fit: Box = base
   let view = { ...base, s: 1 }
   let tip: [Muscle, XY] | null = null
-  /** je vidět jen kostra bez svalů */
-  let bare = false
   const listeners = new AbortController()
 
   /** jedno bříško: povázka, šlachy, barva, povrch a obrys.
@@ -282,7 +270,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
     // v ukázce úponů zůstane jen kostra, vybraný sval prosvítá
     const marking = att && Boolean(S?.att)
     const vis = MUSCLES.filter((m) => (marking ? m.id === sel && shown(m, medial) : inView(m, region) && (m.ghost ? m.id === sel : shown(m, medial) && !removed.includes(m.id))))
-    const items: (Item & { l: number })[] = skeleton(a, region, medial).map((x: Layer) => ({ ...x, l: 0 }))
+    const items: (Item & { l: number })[] = skeleton(a, region, medial, !vis.length && !att).map((x: Layer) => ({ ...x, l: 0 }))
     for (const m of vis) {
       const on = m.id === sel
       const main = (medial && m.inner) || m
@@ -324,7 +312,6 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
     if (medial) art.setAttribute('transform', `matrix(-1 0 0 1 ${mirror} 0)`)
     else art.removeAttribute('transform')
     svg.querySelector('.lab')?.remove()
-    bare = !vis.length && !att
     sync(items)
     // oddálí pohled, aby pohybující se část zůstala celá vidět
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
@@ -350,28 +337,6 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
   }
 
   /** nastaví výřez podle přiblížení a umístí do něj popisek (kresbu nepřekresluje) */
-  function directions() {
-    const { x: vx, y: vy, w: vw, h: vh } = view
-    const k = 1 / view.s, fs = 13 * k, mirror = base.x * 2 + base.w
-    const flip = (x: number) => (medial ? mirror - x : x)
-    const seen = (x: number, y: number) => x >= vx && x <= vx + vw && y >= vy && y <= vy + vh
-    const word = (t: string, x: number, y: number, side: number) => `<text x="${x}" y="${y}" text-anchor="${['end', 'middle', 'start'][side + 1]}">${t}</text>`
-    let words = ''
-    const has = (part: Region) => region === 'all' || region === part
-    for (const [t, x0, y, side0, part] of DIRS) {
-      const x = flip(x0), side = medial ? -side0 : side0
-      if (!has(part) || !seen(x, y)) continue
-      // u kraje se slovo posune, aby zůstalo celé
-      const w = t.length * 0.62 * fs, left = x - (w * (1 - side)) / 2
-      words += word(t, x + Math.max(0, vx + 4 * k - left) - Math.max(0, left + w - (vx + vw - 4 * k)), y, side)
-    }
-    // šipka od horního konce stehna k dolnímu
-    const ax = flip(246), arrow = `M${ax} 240V424M${ax - 9} 254L${ax} 238L${ax + 9} 254M${ax - 9} 410L${ax} 426L${ax + 9} 410`
-    const thigh = has('pk') && seen(ax, 332) ? [['#3a352f', 5], ['#fff', 2.4]].map(([c, w]) => `<path d="${arrow}" fill="none" stroke="${c}" stroke-width="${+w * k}" stroke-linecap="round" stroke-linejoin="round"/>`).join('') : ''
-    const side = `<text x="${vx + vw - 10 * k}" y="${vy + 20 * k}" text-anchor="end" fill="#b02a2a">${medial ? 'Medial' : 'Lateral'}</text>`
-    svg.insertAdjacentHTML('beforeend', `<g class="dirs" pointer-events="none">${thigh}<g font-size="${fs}" font-weight="600" fill="#2f2b27" stroke="#fff" stroke-width="${3 * k}" stroke-linejoin="round" paint-order="stroke">${words}${side}</g></g>`)
-  }
-
   function frame() {
     const r = svg.getBoundingClientRect(), W = r.width || fit.w, H = r.height || fit.h
     let s: number, x: number, y: number
@@ -391,8 +356,6 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
     view = { x, y, w: W / s, h: H / s, s }
     svg.setAttribute('viewBox', `${x} ${y} ${view.w} ${view.h}`)
     svg.querySelector('.lab')?.remove()
-    svg.querySelector('.dirs')?.remove()
-    if (bare) directions()
     if (tip) label(...tip)
     onZoom(zoom)
   }

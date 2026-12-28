@@ -3,6 +3,8 @@
 // se plynule deformují podle dvojic bodů "kde to bylo → kde to má být". Protože stejný převod dostanou
 // kosti i body svalů, sedí na sobě dál.
 
+import { warp, type Quad } from './pes'
+
 type XY = [number, number]
 /** matice SVG: x' = a·x + c·y + e, y' = b·x + d·y + f */
 type Matrix = [number, number, number, number, number, number]
@@ -103,7 +105,7 @@ type Joint2 = keyof typeof WAS
 const stretched = (a: Joint2, b: Joint2, k = 1) => bone([...WAS[a]], [...WAS[b]], [...NOW[a]], [...NOW[b]], k)
 const LONGER = { h: stretched('sho', 'elb'), r: stretched('elb', 'carp'), f: stretched('hip', 'stifle'), t: stretched('stifle', 'hock') }
 /** paprsek tlapy: začátek záprstní (nártní) kosti, záprstní kloub, dva mezičlánkové klouby a špička drápu */
-export type Ray = [XY, XY, XY, XY, XY]
+type Ray = [XY, XY, XY, XY, XY]
 /** 2.–5. prst, z vnější strany od nejvzdálenějšího po nejbližší; vlevo dřívější postoj, vpravo dnešní */
 const FORE_WAS: Ray[] = [
   [[-271, 645], [-297, 689], [-316, 699], [-327, 714], [-343, 731]],
@@ -111,7 +113,7 @@ const FORE_WAS: Ray[] = [
   [[-281, 648], [-304, 696], [-327, 709], [-339, 726], [-359, 742]],
   [[-271, 650], [-292, 699], [-310, 711], [-319, 727], [-336, 743]],
 ]
-export const FORE_RAYS: Ray[] = [
+const FORE_RAYS: Ray[] = [
   [[-178, 737], [-186, 798], [-209, 811], [-224, 823], [-244, 833]],
   [[-184, 738], [-195, 801], [-220, 812], [-239, 825], [-261, 839]],
   [[-188, 740], [-192, 807], [-215, 819], [-232, 832], [-254, 843]],
@@ -123,15 +125,12 @@ const HIND_WAS: Ray[] = [
   [[461, 629], [464, 710], [441, 724], [429, 743], [409, 761]],
   [[468, 628], [474, 704], [456, 718], [446, 737], [429, 757]],
 ]
-export const HIND_RAYS: Ray[] = [
+const HIND_RAYS: Ray[] = [
   [[489, 682], [497, 798], [477, 810], [464, 823], [445, 834]],
   [[494, 683], [504, 801], [481, 814], [466, 828], [444, 840]],
   [[500, 684], [513, 805], [491, 820], [477, 834], [455, 844]],
   [[507, 683], [521, 800], [502, 815], [489, 829], [471, 841]],
 ]
-/** palec (paspárek) na vnitřní straně přední tlapy, na zem nedosáhne; do mapování šlach nepatří,
- *  protože v bočním pohledu leží přes ostatní prsty a stahoval by je k sobě */
-export const DEWCLAW: [XY, XY, XY, XY] = [[-188, 741], [-206, 765], [-214, 776], [-225, 786]]
 
 /** tlapy: zápěstí a hlezno jdou s předloktím a bércem, prsty jsou sevřenější; šlachy míří na stejné klouby jako kosti */
 const toes = (was: XY[], now: XY[]) => was.map(([x, y], i): [number, number, number, number] => [x, y, ...now[i]])
@@ -182,17 +181,6 @@ const FLAT_HEAD: Matrix = [1.01465, 0.0062, -0.03086, 0.67864, -0.2, -12.95]
 
 /** lopatka je delší a o něco širší (podle 3D modelu): jamka leží níž a víc vpředu, horní okraj zůstává u trnů */
 const SCAP = bone([-189, 96], [-269, 233], [-186, 96], [-274, 249], 1.18)
-
-export const LIMB = {
-  s: chain(SCAP, BASE.s),
-  h: chain(LONGER.h, BASE.h),
-  r: chain(LONGER.r, BASE.r),
-  // zápěstní a zánártní kůstky jako tuhý celek; prsty se kreslí zvlášť
-  c: chain(CARPUS, BASE.c),
-  f: chain(LONGER.f, BASE.f),
-  t: chain(LONGER.t, BASE.t),
-  m: chain(TARSUS, BASE.m),
-}
 
 /** pánev: lopata kyčelní je strmější a kratší, sedací kost míří skoro vodorovně */
 const ILIUM = bone([191, 110], [298, 178], [274, 110], [343, 207], 1.05)
@@ -333,20 +321,48 @@ const FIT = {
   f: byMatrix(BASE.f), k: byMatrix(BASE.f), t: byMatrix(BASE.t), m: byMatrix(BASE.m),
 }
 
+// ---------- přenesení na kostru pejska (pes.ts) ----------
+/** podobnost z prvních dvou dvojic: kost se otočí, posune a stejně natáhne do délky i šířky */
+const rigid = ([a, b]: Quad[]) => bone([a[0], a[1]], [b[0], b[1]], [a[2], a[3]], [b[2], b[3]], Math.hypot(b[2] - a[2], b[3] - a[3]) / Math.hypot(b[0] - a[0], b[1] - a[1]))
+/** afinní převod proložený nejmenšími čtverci (ploché kosti, kde nestačí dva klouby) */
+function affine(pairs: Quad[]): Matrix {
+  const M = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]
+  for (const [x, y, X, Y] of pairs) {
+    const v = [x, y, 1]
+    v.forEach((p, i) => {
+      v.forEach((q, j) => (M[i][j] += p * q))
+      M[i][3] += p * X
+      M[i][4] += p * Y
+    })
+  }
+  for (let c = 0; c < 3; c++) {
+    for (let r = 0; r < 3; r++) {
+      if (r === c) continue
+      const f = M[r][c] / M[c][c]
+      for (let k = c; k < 5; k++) M[r][k] -= f * M[c][k]
+    }
+  }
+  const [a, c, e] = M.map((row, i) => row[3] / row[i]), [b, d, f] = M.map((row, i) => row[4] / row[i])
+  return [a, b, c, d, e, f]
+}
+const trunkWarp = spline(warp.x)
+const WARP = {
+  x: trunkWarp, y: trunkWarp, n: spline(warp.n), q: spline(warp.q), c: spline(warp.c), m: spline(warp.m),
+  d: byMatrix(affine(warp.d)), j: byMatrix(affine(warp.j)), s: byMatrix(affine(warp.s)), p: byMatrix(affine(warp.p)),
+  h: byMatrix(rigid(warp.h)), r: byMatrix(rigid(warp.r)), f: byMatrix(rigid(warp.f)), k: byMatrix(rigid(warp.f)), t: byMatrix(rigid(warp.t)),
+}
+
 const same = (x: number, y: number): XY => [x, y]
 const ADJUST: Record<keyof typeof FIT, (x: number, y: number) => XY> = {
   x: THORAX, y: THORAX, p: same, q: TAIL, n: same, s: byMatrix(SCAP), d: byMatrix(FLAT_HEAD), j: byMatrix(FLAT_HEAD),
   h: byMatrix(LONGER.h), r: byMatrix(LONGER.r), f: byMatrix(LONGER.f), k: byMatrix(LONGER.f), t: byMatrix(LONGER.t),
   c: FORE_PAW, m: HIND_PAW,
 }
+/** bod zadaný v dřívějším postoji přenese na kostru pejska */
+export const onDog = (seg: keyof typeof FIT, x: number, y: number): XY => WARP[seg](x, y)
 /** bod zapsaný v postoji před úpravou proporcí posune se svým úsekem těla */
-export const adjust = (seg: keyof typeof FIT, x: number, y: number): XY => ADJUST[seg](x, y)
+export const adjust = (seg: keyof typeof FIT, x: number, y: number): XY => onDog(seg, ...ADJUST[seg](x, y))
 
 /** kam patří bod původní kresby, který drží s daným úsekem těla */
 export const fit = (seg: keyof typeof FIT, x: number, y: number): XY => adjust(seg, ...FIT[seg](x, y))
 
-/** hlava jako celek pro kosti lebky */
-export const HEAD: Matrix = chain(FLAT_HEAD, RAISED)
-
-/** matice jako atribut transform */
-export const matrix = (m: Matrix) => `matrix(${m.map((v) => v.toFixed(5)).join(' ')})`

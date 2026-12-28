@@ -524,6 +524,15 @@ export function relief(shape: string | string[], look: Look = {}): string | null
   return `<use href="#${id}" pointer-events="none"/>`
 }
 
+/** hotový obrázek (kost vykreslená z prostorového modelu) uložený do stejné skrýše; vrací značku, která ho vloží */
+export function stamp(id: string, url: string, x: number, y: number, width: number, height: number) {
+  if (typeof document !== 'undefined' && !shelf().querySelector(`#${id}`)) {
+    const image = shelf().appendChild(document.createElementNS(NS, 'image'))
+    for (const [name, value] of Object.entries({ id, href: url, x, y, width, height, preserveAspectRatio: 'none' })) image.setAttribute(name, String(value))
+  }
+  return `<use href="#${id}" pointer-events="none"/>`
+}
+
 /** povrch svalu s klidovým obrysem a vlákny (světlými a tmavými); vrací id obrázku */
 export function surface(outline: string, light: string, dark: string, tips: Tip[]): string | null {
   if (!canDraw()) return null

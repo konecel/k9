@@ -1,6 +1,7 @@
 // Klouby a pohyb: kam se posune který bod kresby, když se ohne kloub nebo páteř.
 // Pes stojí bokem, hlavou vlevo. Kladný úhel = po směru hodin.
-import { LIMB, adjust, fit, mul } from './pose'
+import { J as JOINT } from './pes'
+import { adjust, fit, onDog } from './pose'
 
 export type XY = [number, number]
 
@@ -18,14 +19,8 @@ export interface Pt { b: Seg; x: number; y: number; w: number | null; ox?: numbe
 
 export const REST: Angles = { hip: 0, stifle: 0, hock: 0, scap: 0, sho: 0, elb: 0, carp: 0, neck: 0, poll: 0, jaw: 0, back: 0, tail: 0, air: 0 }
 
-/** klouby v klidu */
-export const J = {
-  hip: fit('f', 298, 178), stifle: fit('t', 248, 362), hock: fit('m', 366, 522),
-  // střed otáčení lopatky nezávisí na tvaru kosti, proto bez přemapování jejích bodů
-  scap: mul(LIMB.s, [-195, 135]), sho: fit('h', -270, 255), elb: fit('r', -150, 398), carp: fit('c', -160, 595),
-  neck: fit('n', -350, 168), poll: fit('d', -478, 36), jaw: fit('j', -505, 50),
-  back: fit('x', -40, 128), tail: fit('q', 310, 138),
-} satisfies Record<string, XY>
+/** klouby v klidu (na kostře pejska) */
+export const J: Record<Exclude<Joint, 'air'>, XY> = JOINT
 
 /** s čím drží zbytek bodu, který svou kost sleduje jen zčásti ("~0.4") */
 const UP: Partial<Record<Seg, Seg>> = { f: 'p', k: 'f', t: 'f', m: 't', q: 'p', s: 'x', h: 's', r: 'h', c: 'r', n: 'x', d: 'n', j: 'd', y: 'x' }
@@ -45,9 +40,10 @@ const FR: Record<string, [Seg, number, number, number, number, number, number]> 
 /** "h-250,300" nebo "t340,374~.4" (bod sleduje bérec jen ze 40 %, zbytek drží se stehnem);
  *  souřadnice jsou v původní kresbě, do postoje podle předlohy je převede fit().
  *  "=t400,480" je naopak bod zadaný rovnou v postoji (svaly kreslené přímo nad kostru); na dnešní proporce ho posune adjust();
- *  "!x10,200" už je dnešní poloha (spočítaná z vyhlazených žeber) a nepřevádí se */
-export function P(s: string): Pt {const mark=s[0]==='='||s[0]==='!'?s[0]:'',t=s.slice(mark.length),[xy,w]=t.slice(1).split('~'),[x,y]=xy.split(',').map(Number),r=FR[t[0]],o=w===undefined?null:+w;
-  const[b,px,py]:[Seg,number,number]=r?[r[0],r[1]+r[3]*x+r[5]*y,r[2]+r[4]*x+r[6]*y]:[t[0] as Seg,x,y];const[fx,fy]=mark==='!'?[px,py]:mark?adjust(b,px,py):fit(b,px,py);
+ *  "!x10,200" je poloha nad dřívější kostrou, na pejska ji přenese onDog();
+ *  "#x10,200" už leží na kostře pejska (spočítané z jeho žeber) a nepřevádí se */
+export function P(s: string): Pt {const mark=s[0]==='='||s[0]==='!'||s[0]==='#'?s[0]:'',t=s.slice(mark.length),[xy,w]=t.slice(1).split('~'),[x,y]=xy.split(',').map(Number),r=FR[t[0]],o=w===undefined?null:+w;
+  const[b,px,py]:[Seg,number,number]=r?[r[0],r[1]+r[3]*x+r[5]*y,r[2]+r[4]*x+r[6]*y]:[t[0] as Seg,x,y];const[fx,fy]=mark==='#'?[px,py]:mark==='!'?onDog(b,px,py):mark?adjust(b,px,py):fit(b,px,py);
   return{b,x:fx,y:fy,w:o,ox:px,oy:py}}
 export const L = (s?: string): Pt[] => (s ? s.split(' ').map(P) : [])
 
@@ -62,8 +58,12 @@ export function neckShare(x: number, y: number) {
   const ax = J.poll[0] - J.neck[0], ay = J.poll[1] - J.neck[1]
   return smooth(((x - J.neck[0]) * ax + (y - J.neck[1]) * ay) / (ax * ax + ay * ay))
 }
+/** nádech: žebra se překlápějí kolem svých hlaviček u páteře (y), o k radiánů na stupeň nádechu */
+export const CHEST = { y: 125, k: .0105 }
+/** nakolik se místo účastní pohybu hrudníku: zepředu i zezadu pozvolna doznívá */
+export const chestShare = (x: number) => smooth((x + 270) / 50) * smooth((110 - x) / 60)
 /** posun hrudní stěny dopředu na stupeň nádechu */
-const chest = (x: number, y: number) => .0175 * Math.max(0, y - 165) * smooth((x + 270) / 50) * smooth((110 - x) / 60)
+const chest = (x: number, y: number) => CHEST.k * Math.max(0, y - CHEST.y) * chestShare(x)
 
 /** při ohybu beder se noha jen posune s kyčlí, neotáčí se (pes na ní stojí) */
 export function hipShift(back: number): XY {
