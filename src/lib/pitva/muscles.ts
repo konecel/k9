@@ -37,7 +37,7 @@ export interface MuscleSource {
   /** je vidět při pohledu zevnitř: 1 na povrchu, 2 pod povrchovými */
   med?: 1 | 2
   /** jiný tvar pro pohled zevnitř, když z každé strany vypadá sval jinak */
-  inner?: Belly
+  inner?: Belly & { also?: Belly }
   /** další bříška téhož svalu, kreslí se přes první */
   also?: Belly | Belly[]
   /** konce vedou na kosti, které se v postoji posunuly různě: od bodu s tímto číslem (0 = od začátku)

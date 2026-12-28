@@ -70,7 +70,9 @@ const build = ({ inner, also, reg, att, ...s }: MuscleSource): Muscle => {
   return muscle
 }
 export const MUSCLES: Muscle[] = SOURCE.map(build)
-const SHAPES = MUSCLES.flatMap((m) => [m, ...(m.inner ? [m.inner] : []), ...m.also])
+/** všechny tvary svalu: hlavní, pohled zevnitř a jejich další bříška */
+const shapesOf = (m: Muscle) => [m, ...(m.inner ? [m.inner, ...m.inner.also] : []), ...m.also]
+const SHAPES = MUSCLES.flatMap(shapesOf)
 const points = (m: Muscle) => [m.a, m.b, m.oc, m.ic, m.ax, m.to, m.sep, m.apo, ...m.ten, ...m.af, ...m.pale].flat()
 
 // svaly, které začínají na pánvi, hrudníku, lopatce, krku nebo hlavě, přemosťují měkké tkáně:
@@ -92,7 +94,7 @@ for (const m of SHAPES) {
   // šlachy se drží svých kostí, i když se bříško natahuje rovnoměrně
   for (const p of m.ten.flat()) p.lin = undefined
 }
-for (const m of MUSCLES) m.deps = joints([m, ...(m.inner ? [m.inner] : []), ...m.also].flatMap(points))
+for (const m of MUSCLES) m.deps = joints(shapesOf(m).flatMap(points))
 
 // ---------- geometrie ----------
 function len(c: XY[]): number[] {const acc=[0];for(let i=1;i<c.length;i++)acc.push(acc[i-1]+Math.hypot(c[i][0]-c[i-1][0],c[i][1]-c[i-1][1]));return acc}

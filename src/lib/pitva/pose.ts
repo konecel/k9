@@ -98,7 +98,7 @@ const BASE = {
 // ---------- proporce podle 3D modelu: delší a rovné nohy, menší tlapy, plošší a vodorovnější hlava ----------
 /** klouby v postoji před touto úpravou a po ní */
 const WAS = { sho: [-274, 247], elb: [-216, 398], carp: [-262, 613], mcp: [-300, 694], hip: [343, 207], stifle: [333, 398], hock: [458, 586], mtp: [460, 707] } as const
-const NOW = { sho: [-273, 248], elb: [-211, 443], carp: [-196, 719], mcp: [-210, 803], hip: [343, 207], stifle: [329, 420], hock: [493, 632], mtp: [508, 803] } as const
+const NOW = { sho: [-278, 264], elb: [-189, 443], carp: [-174, 719], mcp: [-188, 803], hip: [343, 207], stifle: [329, 420], hock: [493, 632], mtp: [508, 803] } as const
 type Joint2 = keyof typeof WAS
 const stretched = (a: Joint2, b: Joint2, k = 1) => bone([...WAS[a]], [...WAS[b]], [...NOW[a]], [...NOW[b]], k)
 const LONGER = { h: stretched('sho', 'elb'), r: stretched('elb', 'carp'), f: stretched('hip', 'stifle'), t: stretched('stifle', 'hock') }
@@ -112,10 +112,10 @@ const FORE_WAS: Ray[] = [
   [[-271, 650], [-292, 699], [-310, 711], [-319, 727], [-336, 743]],
 ]
 export const FORE_RAYS: Ray[] = [
-  [[-200, 737], [-208, 798], [-231, 811], [-246, 823], [-266, 833]],
-  [[-206, 738], [-217, 801], [-242, 812], [-261, 825], [-283, 839]],
-  [[-210, 740], [-214, 807], [-237, 819], [-254, 832], [-276, 843]],
-  [[-199, 742], [-202, 809], [-221, 821], [-235, 832], [-255, 843]],
+  [[-178, 737], [-186, 798], [-209, 811], [-224, 823], [-244, 833]],
+  [[-184, 738], [-195, 801], [-220, 812], [-239, 825], [-261, 839]],
+  [[-188, 740], [-192, 807], [-215, 819], [-232, 832], [-254, 843]],
+  [[-177, 742], [-180, 809], [-199, 821], [-213, 832], [-233, 843]],
 ]
 const HIND_WAS: Ray[] = [
   [[451, 627], [449, 701], [429, 713], [418, 729], [401, 747]],
@@ -131,13 +131,13 @@ export const HIND_RAYS: Ray[] = [
 ]
 /** palec (paspárek) na vnitřní straně přední tlapy, na zem nedosáhne; do mapování šlach nepatří,
  *  protože v bočním pohledu leží přes ostatní prsty a stahoval by je k sobě */
-export const DEWCLAW: [XY, XY, XY, XY] = [[-210, 741], [-228, 765], [-236, 776], [-247, 786]]
+export const DEWCLAW: [XY, XY, XY, XY] = [[-188, 741], [-206, 765], [-214, 776], [-225, 786]]
 
 /** tlapy: zápěstí a hlezno jdou s předloktím a bércem, prsty jsou sevřenější; šlachy míří na stejné klouby jako kosti */
 const toes = (was: XY[], now: XY[]) => was.map(([x, y], i): [number, number, number, number] => [x, y, ...now[i]])
 const along = (m: Matrix, pts: XY[]) => pts.map(([x, y]): [number, number, number, number] => [x, y, ...mul(m, [x, y])])
 /** nízké zápěstí: od kloubu s předloktím k začátkům záprstních kostí */
-const CARPUS = bone([-262, 613], [-275, 647], [-196, 719], [-204, 740], 0.9)
+const CARPUS = bone([-262, 613], [-275, 647], [-174, 719], [-182, 740], 0.9)
 const TARSUS = stretched('hock', 'mtp', 0.9)
 const FORE_PAW = spline([
   ...along(LONGER.r, [[-252, 576], [-226, 586], [-282, 590]]), ...along(CARPUS, [[-262, 613], [-236, 615], [-289, 623]]),
@@ -180,8 +180,11 @@ const TAIL = spline([
 /** lebka je mělčí a čenich vodorovný */
 const FLAT_HEAD: Matrix = [1.01465, 0.0062, -0.03086, 0.67864, -0.2, -12.95]
 
+/** lopatka je delší a o něco širší (podle 3D modelu): jamka leží níž a víc vpředu, horní okraj zůstává u trnů */
+const SCAP = bone([-189, 96], [-269, 233], [-186, 96], [-274, 249], 1.18)
+
 export const LIMB = {
-  s: BASE.s,
+  s: chain(SCAP, BASE.s),
   h: chain(LONGER.h, BASE.h),
   r: chain(LONGER.r, BASE.r),
   // zápěstní a zánártní kůstky jako tuhý celek; prsty se kreslí zvlášť
@@ -332,7 +335,7 @@ const FIT = {
 
 const same = (x: number, y: number): XY => [x, y]
 const ADJUST: Record<keyof typeof FIT, (x: number, y: number) => XY> = {
-  x: THORAX, y: THORAX, p: same, q: TAIL, n: same, s: same, d: byMatrix(FLAT_HEAD), j: byMatrix(FLAT_HEAD),
+  x: THORAX, y: THORAX, p: same, q: TAIL, n: same, s: byMatrix(SCAP), d: byMatrix(FLAT_HEAD), j: byMatrix(FLAT_HEAD),
   h: byMatrix(LONGER.h), r: byMatrix(LONGER.r), f: byMatrix(LONGER.f), k: byMatrix(LONGER.f), t: byMatrix(LONGER.t),
   c: FORE_PAW, m: HIND_PAW,
 }
