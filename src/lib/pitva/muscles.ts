@@ -1,7 +1,8 @@
 // Svaly pro stránku Pitva: geometrie kresby a popisky. Tady je pánevní končetina, ostatní oblasti jsou
 // v hk.ts (hrudní končetina), trup.ts a hlava.ts (hlava a krk).
-// Kresby jsou vlastní a zjednodušené (polohy podle studijních nákresů). Popisy vycházejí ze studijních
-// přehledů svalů psa, v Millerovi ještě nejsou ověřené.
+// Povrchové svaly z boku jsou vystřižené z prostorového modelu (miObrazky.ts), jejich geometrie tady se použije
+// jen pro pohled zevnitř. Ostatní kresby jsou vlastní a zjednodušené (polohy podle studijních nákresů).
+// Popisy vycházejí ze studijních přehledů svalů psa, v Millerovi ještě nejsou ověřené.
 //
 // Zápis bodu: písmeno úseku a souřadnice v kresbě; bod se hýbe se svým úsekem (viz Seg v rig.ts):
 // "p" pánev, "f" stehno, "t" bérec, "m" hlezno, "k" čéška, "q" ocas, "x" hrudník a bedra, "s" lopatka,
@@ -18,13 +19,14 @@ import { HK } from './hk'
 import { TRUP } from './trup'
 import { HLAVA } from './hlava'
 import { ATTACHMENTS } from './attachments'
+import { MI, type ModelShape } from './miObrazky'
 
 export type { Joint }
 /** oblast těla: hlava a krk, trup, hrudní a pánevní končetina */
 export type Region = 'hl' | 'tr' | 'hk' | 'pk'
 
 /** tvar jednoho bříška; ostatní vlastnosti přebírá od svalu */
-export interface Belly { a: string; b: string; oc?: string; ic?: string; ten?: string[]; w0?: number; w1?: number; flow?: number; apo?: string; af?: string[]; pale?: string[] }
+export interface Belly { a: string; b: string; oc?: string; ic?: string; to?: string; ten?: string[]; w0?: number; w1?: number; tf?: number; flow?: number; apo?: string; af?: string[]; pale?: string[]; ax?: string; sep?: string; sp?: number; hatch?: number; model?: ModelShape }
 
 export interface MuscleSource {
   id: string
@@ -39,7 +41,9 @@ export interface MuscleSource {
   /** je vidět při pohledu zevnitř: 1 na povrchu, 2 pod povrchovými */
   med?: 1 | 2
   /** jiný tvar pro pohled zevnitř, když z každé strany vypadá sval jinak */
-  inner?: Belly & { also?: Belly }
+  inner?: Belly & { also?: Belly | Belly[] }
+  /** bříško vystřižené z prostorového modelu: kreslí se jako obrázek (viz miObrazky.ts) */
+  model?: ModelShape
   /** další bříška téhož svalu, kreslí se přes první */
   also?: Belly | Belly[]
   /** konce vedou na kosti, které se v postoji posunuly různě: od bodu s tímto číslem (0 = od začátku)
@@ -247,4 +251,20 @@ const PK: MuscleSource[] = [
  z:'hřeben a přední spodní trn kosti kyčelní, bederní povázka',u:'do povázky nad kolenem',f:'Ohýbá kyčel a natahuje koleno.'},
 ]
 
-export const SOURCE: MuscleSource[] = [...TRUP, ...HLAVA, ...HK, ...PK].map((m) => (ATTACHMENTS[m.id] ? { ...m, att: ATTACHMENTS[m.id] } : m))
+/** svaly o dvou bříškách jsou v modelu po částech */
+const PARTS: Record<string, string[]> = { trap: ['trapc', 'trapt'], delt: ['delt', 'delt2'] }
+
+/** obrázek, obrys a střední čára z modelu místo vlastní kresby; ta zůstává pro pohled zevnitř a u hlubších svalů,
+ *  ze kterých model ukazuje jen kousek, i pro chvíli, kdy je sval odkrytý nebo vybraný */
+function fromModel(m: MuscleSource): MuscleSource {
+  const [first, ...rest] = (PARTS[m.id] ?? [m.id]).flatMap((k) => MI[k] ?? [])
+  if (!first) return m
+  const { a, b, oc, ic, to, ten, apo, af, pale, ax, sep, sp, hatch, flow, w0, w1, tf, also, inner, ...keep } = m
+  const belly = (x: ModelShape): Belly => ({ a: '', b: '', model: x })
+  return {
+    ...keep, ...belly(first), also: rest.map(belly),
+    inner: inner ?? (m.med || m.l > 1 ? { a, b, oc, ic, to, ten, apo, af, pale, ax, sep, sp, hatch, flow, w0, w1, tf, also } : undefined),
+  }
+}
+
+export const SOURCE: MuscleSource[] = [...TRUP, ...HLAVA, ...HK, ...PK].map((m) => fromModel(ATTACHMENTS[m.id] ? { ...m, att: ATTACHMENTS[m.id] } : m))

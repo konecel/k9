@@ -25,6 +25,9 @@ export interface Muscle extends Omit<MuscleSource, 'a' | 'b' | 'oc' | 'ic' | 'to
   /** délka a délka bříška v klidu */
   L0: number
   belly0: number
+  /** sval z modelu: střední čára, podle které se hýbe, a síť, která podle ní ohýbá obrázek */
+  axis: Pt[]
+  mesh?: Mesh
   /** tvar pro pohled zevnitř, pokud se liší */
   inner?: Muscle
   /** další bříška */
@@ -54,7 +57,7 @@ function flow(m: Muscle, from: number) {
 
 const build = ({ inner, also, reg, att, ...s }: MuscleSource): Muscle => {
   // další tvary téhož svalu přebírají všechno kromě geometrie
-  const shared = { ...s, flow: undefined, oc: undefined, ic: undefined, to: undefined, ten: undefined, apo: undefined, af: undefined, pale: undefined, ax: undefined, sep: undefined }
+  const shared = { ...s, model: undefined, flow: undefined, oc: undefined, ic: undefined, to: undefined, ten: undefined, apo: undefined, af: undefined, pale: undefined, ax: undefined, sep: undefined }
   const part = (belly: Belly) => build({ ...shared, reg, ...belly })
   const muscle: Muscle = {
     ...s,
@@ -62,7 +65,7 @@ const build = ({ inner, also, reg, att, ...s }: MuscleSource): Muscle => {
     att: att && { o: att.o.map(spot), i: att.i.map(spot) },
     a: L(s.a), b: L(s.b), oc: L(s.oc), ic: L(s.ic), to: L(s.to), apo: L(s.apo), ax: L(s.ax), sep: L(s.sep),
     ten: (s.ten ?? []).map(L), af: (s.af ?? []).map(L), pale: (s.pale ?? []).map(L),
-    L0: 0, belly0: 1, deps: [],
+    axis: L(s.model?.axis), L0: 0, belly0: 1, deps: [],
     inner: inner && part(inner),
     also: also ? [also].flat().map(part) : [],
   }
@@ -73,24 +76,33 @@ export const MUSCLES: Muscle[] = SOURCE.map(build)
 /** všechny tvary svalu: hlavní, pohled zevnitř a jejich další bříška */
 const shapesOf = (m: Muscle) => [m, ...(m.inner ? [m.inner, ...m.inner.also] : []), ...m.also]
 const SHAPES = MUSCLES.flatMap(shapesOf)
-const points = (m: Muscle) => [m.a, m.b, m.oc, m.ic, m.ax, m.to, m.sep, m.apo, ...m.ten, ...m.af, ...m.pale].flat()
+const points = (m: Muscle) => [m.a, m.b, m.oc, m.ic, m.ax, m.to, m.sep, m.apo, m.axis, ...m.ten, ...m.af, ...m.pale].flat()
 
 // svaly, které začínají na pánvi, hrudníku, lopatce, krku nebo hlavě, přemosťují měkké tkáně:
 // ke každému bodu, jak daleko leží na cestě od začátku k úponu
 const SOFT = new Set(['p', 'x', 's', 'n', 'd'])
 const mid = (p: Pt, q: Pt): XY => [(p.x + q.x) / 2, (p.y + q.y) / 2]
-for (const m of SHAPES) {
-  if (m.seg || !(SOFT.has(m.a[0].b) || m.flow !== undefined)) continue
-  const O = mid(m.a[0], m.b[0]), ma = m.a.at(-1)!, mb = m.b.at(-1)!,
-    I: Pt = m.ax.at(-1) ?? m.ten[0]?.at(-1) ?? { b: ma.b, x: (ma.x + mb.x) / 2, y: (ma.y + mb.y) / 2, w: ma.w },
-    x = I.x - O[0], y = I.y - O[1]
-  // povázka (apo, af) se nenatahuje od začátku, drží se kostí pod ní, jinak se při pohybu rozjede
-  for (const p of [m.a, m.b, m.oc, m.ic, m.ax, m.to, m.sep, ...m.ten, ...m.pale].flat()) {
+/** body pts natáhne plynule mezi začátkem O (na úseku seg) a úponem I */
+function bridge(pts: Pt[], O: XY, seg: Pt['b'], I: Pt, lin?: number) {
+  const x = I.x - O[0], y = I.y - O[1]
+  for (const p of pts) {
     p.t = Math.min(1, Math.max(0, (((p.x - O[0]) * x + (p.y - O[1]) * y) / (x * x + y * y || 1)) * 1.1))
     p.I = I
-    p.O = m.a[0].b
-    p.lin = m.lin
+    p.O = seg
+    p.lin = lin
   }
+}
+for (const m of SHAPES) {
+  if (m.model) {
+    const [first] = m.axis
+    if (!m.seg && SOFT.has(first.b)) bridge(m.axis, [first.x, first.y], first.b, { ...m.axis.at(-1)! }, m.lin)
+    continue
+  }
+  if (m.seg || !(SOFT.has(m.a[0].b) || m.flow !== undefined)) continue
+  const O = mid(m.a[0], m.b[0]), ma = m.a.at(-1)!, mb = m.b.at(-1)!,
+    I: Pt = m.ax.at(-1) ?? m.ten[0]?.at(-1) ?? { b: ma.b, x: (ma.x + mb.x) / 2, y: (ma.y + mb.y) / 2, w: ma.w }
+  // povázka (apo, af) se nenatahuje od začátku, drží se kostí pod ní, jinak se při pohybu rozjede
+  bridge([m.a, m.b, m.oc, m.ic, m.ax, m.to, m.sep, ...m.ten, ...m.pale].flat(), O, m.a[0].b, I, m.lin)
   // šlachy se drží svých kostí, i když se bříško natahuje rovnoměrně
   for (const p of m.ten.flat()) p.lin = undefined
 }
@@ -108,7 +120,169 @@ function spine(m: Muscle, a: Angles) {
   const A=resample(curve(posed(m.a,a)),N),B=resample(curve(posed(m.b,a)),N),C=A.map((p,i)=>mix(p,B[i],.5));
   const ax=posed(m.ax.length?m.ax:m.ten[0]||[],a),to=posed(m.to,a),belly=len(C).at(-1)!;
   return{A,B,C,belly,ax,to,total:belly+(ax.length?path([C[N-1],...ax]):0)+(to.length?path([...to,C[0]]):0)}}
-for(const m of SHAPES){const s=spine(m,REST);m.L0=s.total;m.belly0=s.belly}
+for(const m of SHAPES){
+  if(m.model){m.L0=m.belly0=len(posed(m.axis,REST)).at(-1)!;continue}
+  const s=spine(m,REST);m.L0=s.total;m.belly0=s.belly}
+/** jak se hne obrázek svalu z modelu: buď celý (matrix), nebo po trojúhelnících (tiles), každý se svým výřezem
+ *  v klidové poloze a maticí; null = stojí */
+export interface Warp { matrix?: string; tiles?: { clip: string; matrix: string }[] }
+
+export interface Shape {
+  warp: Warp | null
+  /** bod, ke kterému míří popisek */
+  c: XY
+  /** délka bříška vůči klidu */
+  ratio: number
+  outline: string
+  pts: XY[]
+  line: string
+  light: string
+  dark: string
+  cords: string[]
+  spear: string
+  apo: string
+  sep: string
+  pale: string
+  af: string
+}
+
+// ---------- svaly z modelu: obrázek se ohýbá podél střední čáry ----------
+// Kolem střední čáry je pás trojúhelníků. Při pohybu se čára posune s kostmi, pás s ní a každý trojúhelník
+// svůj kousek obrázku natáhne tak, aby na sousední navazoval.
+
+interface Mesh {
+  /** poloviční šířky pásu po obou stranách v každém bodě čáry a přesah za oba její konce */
+  left: number[]
+  right: number[]
+  over: [number, number]
+  /** široký sval má vrcholy i na střední čáře, ať se vlákna v ohybu nelámou */
+  mid: boolean
+  /** vrcholy trojúhelníků v klidu a které tři tvoří každý z nich */
+  rest: XY[]
+  tri: [number, number, number][]
+  /** body obrysu: ve kterém trojúhelníku leží a s jakými váhami */
+  edge: { t: number; w: number[] }[]
+}
+
+const unit = (p: XY, q: XY): XY => {const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]}
+
+/** vrcholy pásu v každém bodě čáry: konce se protáhnou podél krajního úseku, šířka se násobí wide */
+function band(axis: XY[], mesh: Pick<Mesh, 'left' | 'right' | 'over' | 'mid'>, wide: number[], long: [number, number]): XY[] {
+  const n = axis.length
+  return axis.flatMap((p, k): XY[] => {
+    const [tx, ty] = unit(axis[Math.max(0, k - 1)], axis[Math.min(n - 1, k + 1)])
+    let [x, y] = p
+    if (k === 0 || k === n - 1) {
+      const [ex, ey] = k ? unit(axis[n - 2], p) : unit(axis[1], p), e = mesh.over[k ? 1 : 0] * long[k ? 1 : 0]
+      x += ex * e
+      y += ey * e
+    }
+    const left: XY = [x - ty * mesh.left[k] * wide[k], y + tx * mesh.left[k] * wide[k]], right: XY = [x + ty * mesh.right[k] * wide[k], y - tx * mesh.right[k] * wide[k]]
+    return mesh.mid ? [left, [x, y], right] : [left, right]
+  })
+}
+
+function weights(p: XY, [a, b, c]: XY[]): number[] {
+  const det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]) || 1e-9
+  const v = ((p[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (p[1] - a[1])) / det
+  const w = ((b[0] - a[0]) * (p[1] - a[1]) - (p[0] - a[0]) * (b[1] - a[1])) / det
+  return [1 - v - w, v, w]
+}
+
+/** pás podle obrysu v klidu: tak široký a dlouhý, aby se do něj celý sval vešel */
+function meshOf(m: Muscle): Mesh {
+  if (m.mesh) return m.mesh
+  const axis = posed(m.axis, REST), n = axis.length, left = axis.map(() => 0), right = axis.map(() => 0), over: [number, number] = [0, 0]
+  const outline = m.model!.o.split(' ').map((s) => s.split(',').map(Number) as XY)
+  for (const p of outline) {
+    let best = { d: Infinity, k: 0, t: 0, side: 0 }
+    for (let k = 0; k < n - 1; k++) {
+      const [tx, ty] = unit(axis[k], axis[k + 1]), span = Math.hypot(axis[k + 1][0] - axis[k][0], axis[k + 1][1] - axis[k][1])
+      const dx = p[0] - axis[k][0], dy = p[1] - axis[k][1], along = dx * tx + dy * ty
+      const near = Math.min(span, Math.max(0, along)), dist = Math.hypot(dx - tx * near, dy - ty * near)
+      if (dist < best.d) best = { d: dist, k, t: k === 0 && along < 0 ? along : k === n - 2 && along > span ? along - span : 0, side: tx * dy - ty * dx }
+    }
+    over[0] = Math.max(over[0], -best.t)
+    over[1] = Math.max(over[1], best.t)
+    for (const k of [best.k, best.k + 1]) {
+      left[k] = Math.max(left[k], best.side)
+      right[k] = Math.max(right[k], -best.side)
+    }
+  }
+  const sizes = { left: left.map((v) => v + 6), right: right.map((v) => v + 6), over: [over[0] + 6, over[1] + 6] as [number, number], mid: left.some((v, i) => v + right[i] > 70) }
+  const rest = band(axis, sizes, axis.map(() => 1), [1, 1])
+  // úhlopříčky na obou stranách střední čáry míří k sobě
+  const cols = sizes.mid ? 3 : 2
+  const tri = axis.slice(1).flatMap((_, k) => Array.from({ length: cols - 1 }, (_, c): Mesh['tri'] => {
+    const a = k * cols + c, b = a + 1, e = a + cols, f = b + cols
+    return cols === 3 && !c ? [[a, b, f], [a, f, e]] : [[a, b, e], [b, f, e]]
+  }).flat())
+  const edge = outline.map((p) => {
+    let found = { t: 0, w: [1, 0, 0], low: -Infinity }
+    tri.forEach((v, t) => {
+      const w = weights(p, v.map((i) => rest[i])), low = Math.min(...w)
+      if (low > found.low) found = { t, w, low }
+    })
+    return { t: found.t, w: found.w }
+  })
+  return (m.mesh = { ...sizes, rest, tri, edge })
+}
+
+/** matice, která trojúhelník from přenese na trojúhelník to */
+function affine([a, b, c]: XY[], [A, B, C]: XY[]) {
+  const ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - a[0], vy = c[1] - a[1], det = ux * vy - vx * uy || 1e-9
+  const Ux = B[0] - A[0], Uy = B[1] - A[1], Vx = C[0] - A[0], Vy = C[1] - A[1]
+  const p = (Ux * vy - Vx * uy) / det, q = (Uy * vy - Vy * uy) / det, r = (Vx * ux - Ux * vx) / det, s = (Vy * ux - Uy * vx) / det
+  return `matrix(${[p, q, r, s].map((v) => v.toFixed(4)).join(' ')} ${(A[0] - p * a[0] - r * a[1]).toFixed(2)} ${(A[1] - q * a[0] - s * a[1]).toFixed(2)})`
+}
+
+/** výřez trojúhelníku o kousek větší, ať mezi sousedy neprosvítá vlasová škvíra */
+function grown([a, b, c]: XY[]) {
+  const ab = Math.hypot(b[0] - a[0], b[1] - a[1]), bc = Math.hypot(c[0] - b[0], c[1] - b[1]), ca = Math.hypot(a[0] - c[0], a[1] - c[1])
+  const around = ab + bc + ca || 1, x = (bc * a[0] + ca * b[0] + ab * c[0]) / around, y = (bc * a[1] + ca * b[1] + ab * c[1]) / around
+  const radius = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / around
+  const k = 1 + Math.min(.5, .9 / (radius || 1))
+  return d([a, b, c].map(([px, py]): XY => [x + (px - x) * k, y + (py - y) * k])) + 'Z'
+}
+
+/** je celý pohyb jen posun a otočení? pak stačí pohnout obrázkem v jednom kuse */
+function solid(from: XY[], to: XY[]): string | null | undefined {
+  const n = from.length, centre = (p: XY[]): XY => [p.reduce((s, q) => s + q[0], 0) / n, p.reduce((s, q) => s + q[1], 0) / n]
+  const [px, py] = centre(from), [qx, qy] = centre(to)
+  let along = 0, across = 0, size = 0
+  from.forEach(([x, y], i) => {
+    const u = to[i][0] - qx, v = to[i][1] - qy
+    along += (x - px) * u + (y - py) * v
+    across += (x - px) * v - (y - py) * u
+    size += (x - px) ** 2 + (y - py) ** 2
+  })
+  const a = along / size, b = across / size, tx = qx - a * px + b * py, ty = qy - b * px - a * py
+  if (from.some(([x, y], i) => Math.hypot(a * x - b * y + tx - to[i][0], b * x + a * y + ty - to[i][1]) > .4)) return undefined
+  if (Math.abs(a - 1) < 1e-4 && Math.abs(b) < 1e-4 && Math.abs(tx) < .05 && Math.abs(ty) < .05) return null
+  return `matrix(${[a, b, -b, a].map((v) => v.toFixed(4)).join(' ')} ${tx.toFixed(2)} ${ty.toFixed(2)})`
+}
+
+function modelShape(m: Muscle, a: Angles, boost: number): Shape {
+  const mesh = meshOf(m), from = posed(m.axis, REST), to = posed(m.axis, a), before = len(from), after = len(to)
+  const total = after.at(-1)!, end = m.model!.belly ?? 1
+  // u svalu, jehož obrázek zahrnuje i šlachu, se mění a vyklene jen bříško (end = jeho díl délky)
+  const ratio = 1 + (total - m.L0) / (m.belly0 * end)
+  const k0 = boost ? 1 + .45 * boost : Math.min(1.7, Math.max(.8, Math.pow(Math.max(.5, ratio), -1.8))), k = 1 + (k0 - 1) * (m.bk ?? 1)
+  const wide = to.map((_, i) => 1 + (k - 1) * Math.sin(Math.PI * Math.min(1, after[i] / total / end)))
+  const stretch = (i: number) => (after[i + 1] - after[i]) / (before[i + 1] - before[i] || 1)
+  const now = band(to, mesh, wide, [stretch(0), stretch(to.length - 2)])
+  const whole = wide.every((w) => Math.abs(w - 1) < .012) ? solid(from, to) : undefined
+  const warp: Warp | null = whole === null ? null : whole ? { matrix: whole }
+    : { tiles: mesh.tri.map((v) => { const rest = v.map((i) => mesh.rest[i]); return { clip: grown(rest), matrix: affine(rest, v.map((i) => now[i])) } }) }
+  const pts = mesh.edge.map(({ t, w }): XY => {
+    const [p, q, r] = mesh.tri[t].map((i) => now[i])
+    return [p[0] * w[0] + q[0] * w[1] + r[0] * w[2], p[1] * w[0] + q[1] * w[1] + r[1] * w[2]]
+  })
+  let half = 1
+  while (half < to.length - 1 && after[half] < total / 2) half++
+  return { warp, c: mix(to[half - 1], to[half], (total / 2 - after[half - 1]) / (after[half] - after[half - 1] || 1)), ratio, outline: d(pts) + 'Z', pts, line: d(to),
+    light: '', dark: '', cords: [], spear: '', apo: '', sep: '', pale: '', af: '' }
+}
 // šlacha jako pásek, který se od bříška zužuje
 function cord(pts: XY[], w0: number, w1: number, max = 30) {const c=curve(pts),acc=len(c),fade=Math.min(acc.at(-1)!,max)||1;
   const side=(s: number)=>c.map((p,i): XY=>{const q=c[Math.min(i+1,c.length-1)],o=c[Math.max(i-1,0)],x=q[0]-o[0],y=q[1]-o[1],n=Math.hypot(x,y)||1,w=(w1+(w0-w1)*Math.max(0,1-acc[i]/fade))*s/2;return[p[0]-y/n*w,p[1]+x/n*w]});
@@ -125,7 +299,8 @@ function hatch(pts: XY[], deg: number, rnd: () => number, light: string[], dark:
     P.forEach(([au,av],i)=>{const[bu,bv]=P[(i+1)%P.length];if((av<v)!==(bv<v)){const u=au+(bu-au)*(v-av)/(bv-av);u0=Math.min(u0,u);u1=Math.max(u1,u)}})
     if(u1>u0)(j%2?light:dark).push(d(Array.from({length:9},(_,i): XY=>{const u=u0+(u1-u0)*i/8,w=v+wob*Math.sin(i*.8);return[u*c-w*s,u*s+w*c]})))}
 }
-export function shape(m: Muscle, a: Angles, boost: number) {
+export function shape(m: Muscle, a: Angles, boost: number): Shape {
+  if(m.model)return modelShape(m,a,boost)
   const{A,B,C,to,total}=spine(m,a);
   // šlacha se nenatahuje: celá změna délky připadá na bříško
   const ratio=1+(total-m.L0)/m.belly0,k0=boost?1+.45*boost:Math.min(1.7,Math.max(.8,Math.pow(Math.max(.5,ratio),-1.8))),k=1+(k0-1)*(m.bk??1);
@@ -143,7 +318,7 @@ export function shape(m: Muscle, a: Angles, boost: number) {
   // plochá šlacha (tf) začíná už pod koncem bříška, ať na ni plynule navazuje
   const cords=T.map((t,i)=>i?cord(t,w1,w1):cord([...(m.tf?[C[N-7]]:[]),C[N-1],...t],Math.max(w1,Math.min(w0,wide(N-(m.tf?7:2))+2)),w1,m.tf));
   if(to.length)cords.push(cord([C[0],...to.slice().reverse()],5,3));
-  return{c:C[h],ratio,outline,pts:[...X,...Y],line:d(C),light:light.join(''),dark:dark.join(''),cords,
+  return{warp:null,c:C[h],ratio,outline,pts:[...X,...Y],line:d(C),light:light.join(''),dark:dark.join(''),cords,
     // sp: jak daleko a jak široce vybíhá šlacha do bříška (1 = třetina)
     spear:m.sp?cord([1,6*m.sp+1,12*m.sp+1].map((i)=>C[N-Math.min(N,Math.round(i))]),Math.min(w0*.5*m.sp,wide(N-6)*.6),0,m.sp>1?200:30):'',
     apo:m.apo.length?d(curve(posed(m.apo,a).concat([tr(m.apo[0],a)])))+'Z':'',

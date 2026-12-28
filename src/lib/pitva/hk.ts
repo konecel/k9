@@ -126,7 +126,7 @@ const LIST: MuscleSource[] = [
  a:'x-238,78 x-229,116 s-243,164 h-243,241 h-234,294',b:'x29,110 x-29,173 x-88,235 x-148,272 h-216,316',oc:'x-104,89',ic:'h-228,312',
  // širokou povázkou je fascia thoracolumbalis (trup.ts), zapsaná jako samostatná blána
  z:'hrudní a bederní povázka (trny T6–T13 a bederních obratlů) a poslední dvě až tři žebra',u:'drsnatina velkého oblého svalu na vnitřní straně pažní kosti',f:'Ohýbá rameno a táhne končetinu dozadu; když noha stojí, táhne trup dopředu.'},
-{id:'psup',lat:'mm. pectorales superficiales',l:1,act:{},swell:1,
+{id:'psup',lat:'mm. pectorales superficiales',l:2,act:{},swell:1,
  a:'!x-252,294 !h-274,298 !h-290,312',b:'!x-224,330 !h-244,345 !h-264,354',oc:'!x-236,308',ic:'!h-282,338',
  z:'přední konec hrudní kosti',u:'hřeben velkého hrbolku pažní kosti',f:'Přitahují končetinu k tělu a nesou trup mezi předníma nohama.',note:'Přitahují končetinu k tělu. Z boku to vidět není.'},
 {id:'tlong',lin:1,med:2,lat:'m. triceps brachii, caput longum',l:1,act:{elb:-32,sho:-14},swell:1,bk:.7,

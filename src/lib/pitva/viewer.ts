@@ -1,6 +1,7 @@
 // Ovládání kresby: vykreslení do <svg>, popisek, ťuknutí a tažení prstem, animace stahu.
-import { surface, type Tip } from './relief'
+import { stamp, surface, type Tip } from './relief'
 import { MUSCLES, shape, spotPath, type Muscle } from './drawing'
+import type { Sprite } from './miObrazky'
 import { L, REST, curve, d, mix, tr, type Angles, type Joint, type XY } from './rig'
 import { skeleton, type Layer } from './skeleton'
 import { depth, inView, shown, type Selection, type View } from './state'
@@ -41,7 +42,8 @@ const WORDS: [Joint, string, string, string][] = [
 /** pořadí mezi vrstvami kostry (viz Layer.z) */
 const zone = (m: Muscle, medial: boolean) => {
   if (m.ghost) return 30
-  if (medial) return 20
+  // sval z modelu je z boku vždy nad kostmi: kde kost vystupuje pod kůži, je v něm mezera
+  if (medial || m.model) return 20
   if (m.reg[0] === 'hk' || m.reg[0] === 'pk') return m.under ? 9 : 20
   return m.under ? -5 : 5
 }
@@ -57,7 +59,7 @@ type Gesture =
 export const SPOT = { o: '#e03131', i: '#5f3dc4' }
 
 /** barva svalu podle vrstvy, vybraného a protahovaného; objem a vlákna na ni kreslí povrch z relief.ts */
-const PAL = { 1: '#ad351b', 2: '#982c16', 3: '#832512', sel: '#f29a1f', str: '#4f7ecb' }
+const PAL = { 1: '#a32410', 2: '#90200f', 3: '#7d1c0e', sel: '#f29a1f', str: '#4f7ecb' }
 
 /** matice, která klidové body obrysu přenese co nejblíž na současné (povrch se tak natáhne se svalem) */
 function stretch(from: XY[], to: XY[]) {
@@ -126,11 +128,29 @@ function skinOf(m: Muscle) {
   return skin
 }
 
+/** obrázek bříška z modelu; v klidu jeden kus, při pohybu ohnutý podle warp */
+function picture({ warp }: ReturnType<typeof shape>, id: string, [url, x, y, w, h]: Sprite) {
+  const use = stamp(`mi-${id}`, url, x, y, w, h)
+  if (!warp) return use
+  if (warp.matrix) return `<g transform="${warp.matrix}">${use}</g>`
+  return warp.tiles!.map((t, j) => `<clipPath id="mc-${id}-${j}"><path d="${t.clip}"/></clipPath><g transform="${t.matrix}" clip-path="url(#mc-${id}-${j})">${use}</g>`).join('')
+}
+
+/** přebarvení obrázku svalu: světlost zůstane, barva se změní a kolem vybraného je tmavá linka */
+const tintFilter = (name: string, color: string, edge: number) => {
+  const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255)
+  const matrix = rgb.map((c) => [.2126, .7152, .0722].map((l) => (c * 1.6 * l).toFixed(3)).join(' ') + ` 0 ${(c * .58).toFixed(3)}`).join(' ')
+  return `<filter id="pitva-${name}" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
+    <feColorMatrix type="matrix" values="${matrix} 0 0 0 1 0" result="tint"/>
+    ${edge ? `<feMorphology in="SourceAlpha" operator="dilate" radius="${edge}" result="grown"/><feFlood flood-color="#23201c"/><feComposite in2="grown" operator="in" result="line"/><feMerge><feMergeNode in="line"/><feMergeNode in="tint"/></feMerge>` : ''}
+  </filter>`
+}
+
 const FIBRES = [[1.5, .9, .6, .34, 0], [3.8, .6, .4, .16, 1], [6.4, 1.2, .35, .2, 0], [9.6, .7, .8, .24, 0], [12.9, 1.1, .4, .13, 1], [14.8, .5, .45, .21, 0], [18.1, 1.3, .3, .16, 0], [20.6, .8, .65, .29, 0]]
 const grains = new WeakMap<Muscle, number>()
 /** směr svalu v klidu od začátku k úponu ve stupních */
 function grain(m: Muscle) {
-  let deg = grains.get(m)
+  let deg = m.model ? 0 : grains.get(m)
   if (deg === undefined) {
     const { pts } = shape(m, REST, 0), n = pts.length / 2
     const [ax, ay] = mix(pts[0], pts[n], .5), [bx, by] = mix(pts[n - 1], pts[2 * n - 1], .5)
@@ -194,9 +214,11 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
       <path d="${d}" fill="url(#v-${id})" pointer-events="none"/>`
   }
 
-  interface Item { key: string; html: string; z: number; id?: string; faded?: boolean; fit?: boolean; dim?: number }
+  interface Item { key: string; html: string; z: number; id?: string; faded?: boolean; fit?: boolean; dim?: number; box?: XY[] }
   const art = document.createElementNS('http://www.w3.org/2000/svg', 'g')
-  svg.replaceChildren(art)
+  const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs')
+  defs.innerHTML = tintFilter('sel', PAL.sel, 1.3) + tintFilter('str', PAL.str, 0)
+  svg.replaceChildren(defs, art)
   const nodes = new Map<string, { el: SVGGElement; html: string }>()
   const shapes = new Map<string, { key: string; q: ReturnType<typeof shape> }>()
 
@@ -271,14 +293,18 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
     const marking = att && Boolean(S?.att)
     const vis = MUSCLES.filter((m) => (marking ? m.id === sel && shown(m, medial) : inView(m, region) && (m.ghost ? m.id === sel : shown(m, medial) && !removed.includes(m.id))))
     const items: (Item & { l: number })[] = skeleton(a, region, medial, !vis.length && !att).map((x: Layer) => ({ ...x, l: 0 }))
+    // oblasti, kde už je něco z povrchové vrstvy odebrané
+    const opened = new Set(MUSCLES.filter((m) => m.l === 1 && removed.includes(m.id)).map((m) => m.reg[0]))
     for (const m of vis) {
       const on = m.id === sel
-      const main = (medial && m.inner) || m
+      // hlubší sval je z modelu vidět jen zčásti: vybraný nebo odkrytý se kreslí celý
+      const whole = medial || (m.l > 1 && Boolean(m.model) && (on || opened.has(m.reg[0])))
+      const main = (whole && m.inner) || m
       const drawn = [main, ...main.also].map((g, i) => {
         const id = i ? `pitva-${m.id}-${i}` : `pitva-${m.id}`
         const boost = on && !g.sheet && (g.swell || !Object.keys(g.act).length) ? pose : 0
         // přesné hodnoty: po doběhnutí animace nesmí zůstat kresba z předposledního snímku
-        const key = `${medial}|${boost}|${m.deps.map((j) => a[j]).join()}`
+        const key = `${medial}|${whole}|${boost}|${m.deps.map((j) => a[j]).join()}`
         let cached = shapes.get(id)
         if (cached?.key !== key) shapes.set(id, (cached = { key, q: shape(g, a, boost) }))
         return { id, q: cached.q, g }
@@ -287,18 +313,37 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
       const lit = on && !marking
       const c = PAL[lit ? 'sel' : stretched && !marking ? 'str' : (depth(m, medial) as 1 | 2 | 3)]
       if (on) anchor = drawn[0].q.c
-      // světlé povázkové plochy až přes všechna bříška, ať mezi nimi nezůstane šev
-      const html = drawn.map((x) => belly(x.q, x.g, x.id, c, lit)).join('') + sheet(`pitva-${m.id}-p`, drawn.map((x) => x.q.pale).join(''), m.fa ?? grain(m))
+      const faded = Boolean(sel && moving && !on && !stretched)
+      // Sval z modelu: obrázky všech bříšek v jedné skupině (jedno přebarvení a jedna linka kolem celku), na nich
+      // plošky na ťuknutí. Části schované pod jiným svalem leží vespod, u vybraného svalu s ním navrchu.
+      const pictures = (hidden: boolean) => drawn.map(({ q, g, id }) => {
+        const sprite = hidden ? g.model?.hid : g.model?.img
+        return sprite ? picture(q, hidden ? `${id}-h` : id, sprite) : ''
+      }).join('')
+      const tint = lit ? 'sel' : stretched && !marking ? 'str' : ''
+      const tinted = (body: string) => (tint && body ? `<g filter="url(#pitva-${tint})" pointer-events="none">${body}</g>` : body)
+      const hits = main.model ? drawn.map(({ q }) => `<path class="belly" d="${q.outline}" fill="transparent"/><path d="${q.line}" fill="none" stroke="transparent" stroke-width="14"/>`).join('') : ''
+      const under = main.model ? pictures(true) : ''
+      if (under && !on) items.push({ key: `${m.id}-h`, id: m.id, z: zone(m, medial), l: depth(m, medial) + .5, faded, dim: marking ? 0.28 : 0, html: tinted(under) + hits })
+      const html = main.model
+        ? tinted((on ? under : '') + pictures(false)) + hits
+        // světlé povázkové plochy až přes všechna bříška, ať mezi nimi nezůstane šev
+        : drawn.map((x) => belly(x.q, x.g, x.id, c, lit)).join('') + sheet(`pitva-${m.id}-p`, drawn.map((x) => x.q.pale).join(''), m.fa ?? grain(m))
       items.push({
-        key: m.id, id: m.id, z: zone(m, medial), l: depth(m, medial),
+        // sval se schovanou částí leží pod tím, který ji kryje; vybraný sval z modelu je navrchu své vrstvy
+        key: m.id, id: m.id, z: zone(m, medial), l: depth(m, medial) + (main.model ? (on ? -.1 : under ? .25 : 0) : 0),
+        // obrázek po dílech hlásí větší rozměry, než má: výřez se měří z obrysu
+        box: main.model ? drawn.flatMap((x) => x.q.pts) : undefined,
         // svaly ze sousední oblasti, které do ní zasahují, výřez neroztahují
         fit: on || region === 'all' || m.reg[0] === region,
-        faded: Boolean(sel && moving && !on && !stretched),
+        faded,
         dim: marking ? 0.28 : 0,
         html: m.ghost ? `<g opacity=".62">${html}</g>` : html,
       })
     }
-    if (!marking && vis.some((m) => BAND_OVER.includes(m.id))) {
+    // poutko jen nad vlastní kresbou; v pohledu zvenku jsou šlachy součástí obrázků z modelu
+    const banded = vis.filter((m) => BAND_OVER.includes(m.id))
+    if (!marking && banded.length && (medial || !banded.some((m) => m.model))) {
       const q = BAND.map((p) => tr(p, a)), path = d(curve([...q, q[0]])) + 'Z'
       const fibres = BAND_FIBRES.map((f) => `<path d="${d(curve(f.map((p) => tr(p, a))))}" fill="none" stroke="#a89f95" stroke-width=".6" opacity=".7"/>`).join('')
       // uprostřed světlejší a ke krajům tmavší, ať vypadá, že zápěstí obtáčí
@@ -317,7 +362,11 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
     for (const it of items) {
       if (!it.fit) continue
-      const r = nodes.get(it.key)!.el.getBBox()
+      let r: { x: number; y: number; width: number; height: number }
+      if (it.box) {
+        const xs = it.box.map((p) => p[0]), ys = it.box.map((p) => p[1])
+        r = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }
+      } else r = nodes.get(it.key)!.el.getBBox()
       if (!r.width) continue
       x0 = Math.min(x0, r.x - 4)
       y0 = Math.min(y0, r.y - 4)

@@ -142,7 +142,7 @@ export default function PitvaPage() {
             <Button variant="ghost" disabled={!removed.length} onClick={() => setState(undo)}>Vrátit poslední</Button>
           </div>
           <p className="mt-3 text-xs text-muted">
-            Zkušební verze. Kostra je vykreslená z prostorového modelu (model vytvořený v Meshy, licence CC BY 4.0). Polohy a tvary svalů vycházejí ze studijních nákresů; kresby svalů jsou vlastní a zjednodušené a rozsah pohybu je jen názorný. Popisy (začátek, úpon, funkce) jsou zjednodušené a v Millerovi ještě nejsou ověřené.
+            Zkušební verze. Kostra a povrchové svaly z boku jsou vykreslené z prostorových modelů (vytvořených v Meshy, licence CC BY 4.0). Hlubší svaly, hlava a pohled zevnitř jsou vlastní zjednodušené kresby podle studijních nákresů. Rozsah pohybu je jen názorný. Popisy (začátek, úpon, funkce) jsou zjednodušené a v Millerovi ještě nejsou ověřené.
           </p>
           {GROUPS_OF(MUSCLES, region).map((group) => (
             <div key={group.title} className="mt-3">
