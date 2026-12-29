@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Mačkárna</title>
-<meta name="claude:search" content="Mačkárna je česká mobilní hra na mačkání beďarů, komedonů a pupínků na nakreslené pleti. Hráč drží nebo štípe prsty, telefon vibruje a pupínek vybuchne. Na tvrdohlavé jsou pomůcky: jehla, vatové tyčinky, smyčka, obklad tampon, pinzeta, náplast, mast, lžička a šití na granulom. Má čtyři místa na těle, šéf beďara na konci, sklenici úlovků a pleť, která si vše pamatuje.">
+<meta name="claude:search" content="Mačkárna je česká mobilní hra na mačkání beďarů, komedonů a pupínků na nakreslené pleti. Hráč drží nebo štípe prsty, telefon vibruje a pupínek vybuchne. Na tvrdohlavé jsou pomůcky: jehla, vatové tyčinky, smyčka, obklad tampon, pinzeta, náplast, mast a na granulom skalpel, lžička a šití. Má čtyři místa na těle, šéf beďara na konci, sklenici úlovků a pleť, která si vše pamatuje.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
@@ -21,7 +21,7 @@
   #toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 58px); transform: translateX(-50%); background: rgba(40,15,10,.85); padding: 9px 16px; border-radius: 14px; font-size: 14px; text-align: center; width: max-content; max-width: 90%; pointer-events: none; opacity: 0; transition: opacity .25s; }
   #toast.on { opacity: 1; }
   .bar { position: fixed; left: 0; right: 0; bottom: 0; flex-wrap: wrap; padding: 8px 8px calc(env(safe-area-inset-bottom) + 8px); display: flex; gap: 6px; justify-content: center; }
-  .bar button { flex: 1 0 calc(16.66% - 6px); max-width: 84px; background: rgba(40,15,10,.68); color: #fff; border: 2px solid transparent; border-radius: 14px; padding: 7px 2px; font: 600 11px system-ui, sans-serif; cursor: pointer; }
+  .bar button { flex: 1 0 calc(14.28% - 6px); max-width: 84px; background: rgba(40,15,10,.68); color: #fff; border: 2px solid transparent; border-radius: 14px; padding: 7px 2px; font: 600 10px system-ui, sans-serif; cursor: pointer; }
   .bar button b { display: block; font-size: 22px; line-height: 1.2; }
   .bar button.sel { border-color: #ffd166; background: rgba(90,40,20,.9); }
   .bar button[hidden] { display: none; }
@@ -65,6 +65,7 @@
   <button data-tool="tweezers" hidden><b>🤌</b>Pinzeta</button>
   <button data-tool="strip" hidden><b>🩹</b>Náplast</button>
   <button data-tool="cream" hidden><b>✨</b>Mast</button>
+  <button data-tool="scalpel" hidden><b>🔪</b>Skalpel</button>
   <button data-tool="spoon" hidden><b>🥄</b>Lžička</button>
   <button data-tool="stitch" hidden><b>🧵</b>Šití</button>
   <button id="toolsBtn"><b>🧰</b>Pomůcky</button>
@@ -309,7 +310,7 @@ const TYPES = {
 function makePimple(type, x, y) {
   const p = { type, x, y, p: 0, popped: false, clean: false, pricked: false, soft: 0, age: 0 };
   makeLook(p); p.k *= PLACES[state.place].size;
-  if (type === 'gran') { p.k = 1; p.rot = rand(-.35, .35); p.rest = null; p.blood = 0; p.stage = 0; p.dug = 0; p.dis = 0; p.stitches = [0, 0, 0, 0]; }
+  if (type === 'gran') { p.k = 1; p.rot = rand(-.35, .35); p.rest = null; p.blood = 0; p.stage = 0; p.cut = 0; p.dug = 0; p.dis = 0; p.stitches = [0, 0, 0, 0]; }
   if (type === 'boss') { p.k = 1; p.sq = 1; p.stage = 0; p.geyser = 0; p.rest = null; p.blood = 4; p.heads = [{ dx: 0, dy: 0, r: 1.1 }, { dx: -.5, dy: .25, r: .45 }, { dx: .45, dy: -.35, r: .5 }]; }
   return p;
 }
@@ -525,7 +526,7 @@ function squeezeWound(p, step) {
 function tweezerStart(f) {
   const p = find(f.x, f.y, false) || find(f.x, f.y, true);
   if (!p) return;
-  if (p.type === 'gran') return granHint(p);
+  if (p.type === 'gran') return p.popped ? undefined : granStart(p, f);
   let w = null;
   if (!p.popped) {
     if (p.type !== 'black' && p.type !== 'white') return toast('Nejdřív ho vymáčkni, pak je co chytat');
@@ -561,13 +562,14 @@ function tweezerEnd(whole) {
 }
 
 /* ---------- granulom: lžička, dezinfekce, šití ---------- */
-const GRAN_NEXT = ['Vezmi lžičku 🥄 a vyber ho', 'Teď ranu vydezinfikuj tamponem 🧴', 'Teď zašít 🧵: táhni od tečky k tečce přes ránu'];
+const GRAN_NEXT = ['Vyndej granulku lžičkou 🥄', 'Teď ranu vydezinfikuj tamponem 🧴', 'Teď zašít 🧵: táhni od tečky k tečce přes ránu'];
+const granNext = p => p.stage === 0 && (p.cut || 0) < 1 ? 'Nejdřív řízni skalpelem 🔪 po čárce' : GRAN_NEXT[p.stage] || 'Zašito, nech to hojit';
 let lastHint = 0;
 function granHint(p) {
   if (performance.now() - lastHint < 900) return;
   lastHint = performance.now();
   if (!state.tools) showTools(true);
-  toast(GRAN_NEXT[p.stage] || 'Zašito, nech to hojit', 2600);
+  toast(granNext(p), 2600);
 }
 // konce stehu i (dvě tečky po stranách rány)
 function stitchDots(p, i) {
@@ -576,7 +578,9 @@ function stitchDots(p, i) {
 }
 function granStart(p, f) {
   const t = state.tool;
-  if (t === 'spoon' && p.stage === 0) { grab = { kind: 'spoon', p, x: f.x, y: f.y, t: performance.now() }; dig(p, .03); return; }
+  const open = (p.cut || 0) >= 1;
+  if (t === 'scalpel' && p.stage === 0 && !open) { grab = { kind: 'scalpel', p, x: f.x, y: f.y, t: performance.now() }; return; }
+  if ((t === 'spoon' || t === 'tweezers') && p.stage === 0 && open) { grab = { kind: 'spoon', p, x: f.x, y: f.y, t: performance.now() }; dig(p, .03); return; }
   if (t === 'stitch' && p.stage === 2) {
     let best = null;
     p.stitches.forEach((done, i) => stitchDots(p, i).forEach((d, side, both) => {
@@ -589,16 +593,29 @@ function granStart(p, f) {
   if (t === 'fingers' || t === 'swabs') { vib(20); squelch(.3); if (p.stage === 0) p.bead = Math.min(1, p.bead + .25); }
   granHint(p);
 }
-function dig(p, amount) {
-  if (p.stage !== 0) return;
-  const before = Math.floor(p.dug * 14);
-  p.dug = Math.min(1, p.dug + amount);
-  for (let n = before; n < Math.floor(p.dug * 14); n++) { // kousek tkáně venku
-    squelch(.7); vib([30, 15, 20]);
-    p.out.push({ kind: 'tkan', dx: (Math.random() < .5 ? -1 : 1) * rand(1.1, 2), dy: rand(-.6, 1.5), rot: rand(0, 6), size: rand(.14, .28) });
-    for (let i = 0; i < 4; i++) drops.push({ x: px(p), y: py(p), vx: rand(-130, 130), vy: rand(-220, 0), r: rand(1.5, 3.5), life: rand(.15, .4), c: '#a5101e' });
+function cutGran(p, amount) {
+  if (p.stage !== 0 || (p.cut || 0) >= 1) return;
+  const before = Math.floor((p.cut || 0) * 8);
+  p.cut = Math.min(1, (p.cut || 0) + amount);
+  if (Math.floor(p.cut * 8) > before) {
+    noise(.05, 5000, .25, 'highpass'); vib(22);
+    for (let i = 0; i < 3; i++) drops.push({ x: px(p) + rand(-.8, .8) * pr(p), y: py(p), vx: rand(-60, 60), vy: rand(-140, 0), r: rand(1.2, 2.8), life: rand(.12, .3), c: '#a5101e' });
   }
-  if (p.dug >= 1) { p.stage = 1; p.bead = 0; release(); state.score += 50; hud(); vib([80, 40, 80]); toast('Vybráno! +50. ' + GRAN_NEXT[1], 3200); }
+  if (p.cut >= 1) { release(); state.score += 20; hud(); squelch(.8); vib([50, 30, 50]); toast('Otevřeno! +20. ' + GRAN_NEXT[0], 3200); }
+}
+// vyndávání granulky: chvíli drží, pak povolí
+function dig(p, amount) {
+  if (p.stage !== 0 || (p.cut || 0) < 1) return;
+  const before = Math.floor(p.dug * 8);
+  p.dug = Math.min(1, p.dug + amount);
+  if (Math.floor(p.dug * 8) > before) {
+    squelch(.6); vib([20 + Math.round(p.dug * 30), 15, 15]);
+    drops.push({ x: px(p), y: py(p), vx: rand(-90, 90), vy: rand(-160, 0), r: rand(1.5, 3), life: rand(.15, .35), c: '#a5101e' });
+  }
+  if (p.dug >= 1) {
+    p.stage = 1; p.bead = 0; p.out.push({ kind: 'tkan', dx: 1.7, dy: .9, rot: 0, size: .5 });
+    release(); state.score += 30; hud(); snap(); vib([90, 40, 90]); toast('Granulka je venku! +30. ' + GRAN_NEXT[1], 3200);
+  }
 }
 function disinfectGran(p, amount) {
   if (p.stage !== 1) return;
@@ -615,15 +632,19 @@ function sew(p, i) {
   if (grab) grab.i = -1;
 }
 function granMove(x, y) {
-  const g = grab, moved = Math.hypot(x - g.x, y - g.y); g.x = x; g.y = y;
-  if (g.kind === 'spoon') {
+  const g = grab, dx = x - g.x, dy = y - g.y, moved = Math.hypot(dx, dy); g.x = x; g.y = y;
+  if (g.kind === 'scalpel') { // počítá se jen tah podél čárky
+    if (Math.hypot(x - px(g.p), y - py(g.p)) > pr(g.p) * 1.5) return;
+    cutGran(g.p, Math.min(Math.abs(dx * Math.cos(g.p.rot) + dy * Math.sin(g.p.rot)), R) / (pr(g.p) * 2.4));
+  } else if (g.kind === 'spoon') {
     if (Math.hypot(x - px(g.p), y - py(g.p)) > pr(g.p) * 1.5) return;
     if (Math.random() < .25) { vib(14); squelch(.2); }
     dig(g.p, Math.min(moved, R) / (R * 22));
   } else if (g.i >= 0 && Math.hypot(x - g.to.x, y - g.to.y) < R * .8) sew(g.p, g.i);
 }
 function granTap() {
-  if (grab.kind === 'spoon') dig(grab.p, .17);
+  if (grab.kind === 'scalpel') cutGran(grab.p, .34);
+  else if (grab.kind === 'spoon') dig(grab.p, .17);
   else sew(grab.p, grab.p.stitches.findIndex((done, i) => !done && stitchDots(grab.p, i).some(d => Math.hypot(d.x - grab.x, d.y - grab.y) < R * 1.3)));
 }
 function drawGran(p, x, y, r) {
@@ -632,24 +653,39 @@ function drawGran(p, x, y, r) {
   glow(x, y, r * 1.9, `rgba(175,40,45,${p.stage === 3 ? .3 : .6})`, 'rgba(175,40,45,0)');
   ctx.save(); ctx.translate(x, y); ctx.rotate(p.rot);
   const oval = (rx, ry, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, 7); ctx.fill(); };
-  if (k > 0 && p.stage < 3) { // kráter, při šití se zavírá
+  const cut = p.stage === 0 ? p.cut || 0 : 1;
+  if (cut >= 1 && p.stage < 3) { // otevřený řez, při šití se zavírá
     const open = 1 - closed * .85;
-    oval(r * (.35 + k * .65), r * (.3 + k * .45) * open, '#c4545a');
-    oval(r * (.25 + k * .55), r * (.2 + k * .36) * open, '#8c1420');
-    oval(r * k * .45, r * k * .24 * open, '#5c0a14');
-    if (p.dis > 0) for (let i = 0; i < 9; i++) if (i < p.dis * 9) dot(Math.sin(i * 2.4) * r * .5, Math.cos(i * 3.7) * r * .25 * open, r * .06, 'rgba(255,255,255,.7)');
+    oval(r * 1.02, r * .5 * open, '#c4545a');
+    oval(r * .86, r * .36 * open, '#8c1420');
+    oval(r * .55, r * .2 * open, '#5c0a14');
+    if (p.dis > 0) for (let i = 0; i < 9; i++) if (i < p.dis * 9) dot(Math.sin(i * 2.4) * r * .65, Math.cos(i * 3.7) * r * .25 * open, r * .06, 'rgba(255,255,255,.7)');
   }
   if (p.stage === 3) { // zavřený šev
     ctx.lineCap = 'round'; ctx.strokeStyle = '#d99a92'; ctx.lineWidth = r * .24; ctx.beginPath(); ctx.moveTo(-r * .9, 0); ctx.lineTo(r * .9, 0); ctx.stroke();
     ctx.strokeStyle = '#8c2430'; ctx.lineWidth = r * .08; ctx.beginPath(); ctx.moveTo(-r * .9, 0); ctx.quadraticCurveTo(0, r * .07, r * .9, 0); ctx.stroke();
   }
   ctx.restore();
-  if (p.stage === 0) for (let i = Math.floor(k * 14); i < 14; i++) { // bochánek masité tkáně
-    const a = i * 2.4, d = i === 13 ? 0 : r * .62 * Math.sqrt((13 - i) / 14), br = r * (i === 13 ? .62 : .36);
-    const bx = x + Math.cos(a) * d, by = y + Math.sin(a) * d * .8;
-    dot(bx + 2, by + 4, br, 'rgba(80,10,15,.35)');
-    glow(bx - br * .25, by - br * .3, br * 1.3, '#f0767a', '#96202c');
-    dot(bx - br * .35, by - br * .4, br * .14, 'rgba(255,235,235,.85)');
+  if (p.stage === 0 && cut < 1) { // celý bochánek a čárka, kudy říznout
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.4, d = i === 13 ? 0 : r * .62 * Math.sqrt((13 - i) / 14), br = r * (i === 13 ? .62 : .36);
+      const bx = x + Math.cos(a) * d, by = y + Math.sin(a) * d * .8;
+      dot(bx + 2, by + 4, br, 'rgba(80,10,15,.35)');
+      glow(bx - br * .25, by - br * .3, br * 1.3, '#f0767a', '#96202c');
+      dot(bx - br * .35, by - br * .4, br * .14, 'rgba(255,235,235,.85)');
+    }
+    ctx.save(); ctx.translate(x, y); ctx.rotate(p.rot); ctx.lineCap = 'round';
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.setLineDash([8, 7]); ctx.beginPath(); ctx.moveTo(-r * .95, 0); ctx.lineTo(r * .95, 0); ctx.stroke(); ctx.setLineDash([]);
+    if (cut > 0) { ctx.strokeStyle = '#4d030c'; ctx.lineWidth = r * .14; ctx.beginPath(); ctx.moveTo(-r * .95, 0); ctx.lineTo(-r * .95 + r * 1.9 * cut, 0); ctx.stroke(); }
+    ctx.restore();
+  } else if (p.stage === 0) { // granulka v ráně, postupně vylézá
+    const gx = x, gy = y - k * r * .55, gr = r * (.3 + k * .2);
+    dot(gx + 2, gy + 4 + k * 5, gr, 'rgba(60,0,8,.4)');
+    for (let i = 0; i < 7; i++) {
+      const a = i * .9, d = i === 6 ? 0 : gr * .55, br = gr * (i === 6 ? .8 : .52);
+      glow(gx + Math.cos(a) * d - br * .2, gy + Math.sin(a) * d - br * .25, br * 1.2, '#ffa8a0', '#b83244');
+    }
+    dot(gx - gr * .35, gy - gr * .4, gr * .16, '#fff');
   }
   for (let i = 0; i < 4; i++) {
     const [a, b] = stitchDots(p, i);
@@ -663,10 +699,13 @@ function drawGran(p, x, y, r) {
   }
 }
 function drawGranTool() {
-  if (!grab || (grab.kind !== 'spoon' && grab.kind !== 'stitch')) return;
+  if (!grab || !['scalpel', 'spoon', 'stitch'].includes(grab.kind)) return;
   const { x, y } = grab;
   ctx.lineCap = 'round';
-  if (grab.kind === 'spoon') { // kyreta: kulatá lžička na tyčce
+  if (grab.kind === 'scalpel') { // čepel a rukojeť
+    ctx.fillStyle = '#e8edf2'; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + R * .9, y + R * .1, x + R * 1.3, y + R * 1); ctx.lineTo(x + R * .95, y + R * 1.2); ctx.fill();
+    ctx.strokeStyle = '#8d97a3'; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(x + R * 1.15, y + R * 1.15); ctx.lineTo(x + R * 3.8, y + R * 3.6); ctx.stroke();
+  } else if (grab.kind === 'spoon') { // kyreta: kulatá lžička na tyčce
     ctx.strokeStyle = '#aeb6bf'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(x + R * .4, y + R * .4); ctx.lineTo(x + R * 4, y + R * 4); ctx.stroke();
     ctx.lineWidth = 3; ctx.strokeStyle = '#e8edf2'; ctx.beginPath(); ctx.stroke();
     glow(x - R * .15, y - R * .15, R * .75, '#f4f7fa', '#8d97a3');
@@ -884,7 +923,7 @@ function fail() {
 }
 // krátké ťuknutí v Safari = jedno zmáčknutí
 function tap() {
-  if (tapMode && grab && (grab.kind === 'spoon' || grab.kind === 'stitch') && performance.now() - grab.t < 250) return granTap();
+  if (tapMode && grab && ['scalpel', 'spoon', 'stitch'].includes(grab.kind) && performance.now() - grab.t < 250) return granTap();
   if (tapMode && grab && grab.kind === 'strip' && performance.now() - grab.t < 250) return stripPulled(strip.target + .25);
   if (!tapMode || !act || state.tool === 'compress' || performance.now() - act.since > 250) return;
   const { p } = act, cap = ready(p) ? 1 : .72;
@@ -916,7 +955,7 @@ function start() {
   const p = find(f.x, f.y, false) || find(f.x, f.y, true);
   if (!p) { release(); return; }
   if (p.type === 'gran') return p.popped ? undefined : granStart(p, f);
-  if (t === 'spoon' || t === 'stitch') return toast('To je jen na granulom 🔴', 1400);
+  if (t === 'scalpel' || t === 'spoon' || t === 'stitch') return toast('To je jen na granulom 🔴', 1400);
   if (p.popped && (t === 'needle' || t === 'compress')) return;
   if (p.geyser > 0) return;
   if (t === 'needle') {
@@ -963,7 +1002,7 @@ function move(e) {
   if (state.tool === 'pad') wipe(e.clientX, e.clientY);
   if (state.tool === 'cream') cream(e.clientX, e.clientY, Math.min(Math.hypot(e.clientX - prev.x, e.clientY - prev.y), R));
   if (grab && grab.kind === 'tw') tweezerMove(e.clientX, e.clientY);
-  if (grab && (grab.kind === 'spoon' || grab.kind === 'stitch')) granMove(e.clientX, e.clientY);
+  if (grab && ['scalpel', 'spoon', 'stitch'].includes(grab.kind)) granMove(e.clientX, e.clientY);
   if (grab && grab.kind === 'strip') { grab.x = e.clientX; grab.y = e.clientY; stripPulled(grab.base + Math.hypot(grab.x - grab.sx, grab.y - grab.sy) / (R * 7)); }
 }
 function up(e) {
@@ -1008,7 +1047,7 @@ $('placeBtn').addEventListener('click', showMap);
 $('mapClose').addEventListener('click', () => $('map').hidden = true);
 function addGranuloma() {
   addPimples(1, ['gran']); state.granSeen = true; hud(); save();
-  showTools(true); toast('Máš tu granulom 🔴 ' + GRAN_NEXT[0], 3500);
+  showTools(true); toast('Máš tu granulom 🔴 Nejdřív skalpel 🔪', 3500);
 }
 $('addGran').addEventListener('click', () => {
   $('map').hidden = true;
