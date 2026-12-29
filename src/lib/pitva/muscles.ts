@@ -268,12 +268,15 @@ const PARTS: Record<string, string[]> = { trap: ['trapt'], delt: ['delt', 'delt2
 function fromModel(m: MuscleSource): MuscleSource {
   const painted = KR[m.id]
   const [first, ...rest] = [...(painted ?? (PARTS[m.id] ?? [m.id]).flatMap((k) => MI[k] ?? [])), ...(KR[`${m.id}_over`] ?? [])]
-  if (!first) return m
-  const { a, b, oc, ic, to, ten, apo, af, pale, ax, sep, sp, hatch, flow, w0, w1, tf, also, inner, ...keep } = m
+  // namalovaný pohled zevnitř (<id>_med) má přednost před kresbou z čar
   const belly = (x: ModelShape): Belly => ({ a: '', b: '', model: x })
+  const [med0, ...med] = KR[`${m.id}_med`] ?? []
+  const inside = med0 && { ...belly(med0), also: med.map(belly) }
+  if (!first) return inside ? { ...m, inner: inside } : m
+  const { a, b, oc, ic, to, ten, apo, af, pale, ax, sep, sp, hatch, flow, w0, w1, tf, also, inner, ...keep } = m
   return {
     ...keep, ...belly(first), also: rest.map(belly), painted: painted ? 1 : undefined,
-    inner: inner ?? (m.med || (!painted && m.l > 1) ? { a, b, oc, ic, to, ten, apo, af, pale, ax, sep, sp, hatch, flow, w0, w1, tf, also } : undefined),
+    inner: inside ?? inner ?? (m.med || (!painted && m.l > 1) ? { a, b, oc, ic, to, ten, apo, af, pale, ax, sep, sp, hatch, flow, w0, w1, tf, also } : undefined),
   }
 }
 

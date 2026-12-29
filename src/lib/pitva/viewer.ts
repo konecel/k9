@@ -302,8 +302,10 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
       // hlubší sval je z modelu vidět jen zčásti: vybraný nebo odkrytý se kreslí celý
       const whole = medial || (m.l > 1 && Boolean(m.model) && !m.painted && (on || opened.has(m.reg[0])))
       const main = (whole && m.inner) || m
+      // pohled zevnitř má vlastní jméno, jinak by se použil už připravený obrázek zvenku
+      const name = main === m.inner ? `pitva-${m.id}-in` : `pitva-${m.id}`
       const drawn = [main, ...main.also].map((g, i) => {
-        const id = i ? `pitva-${m.id}-${i}` : `pitva-${m.id}`
+        const id = i ? `${name}-${i}` : name
         const boost = on && !g.sheet && (g.swell || !Object.keys(g.act).length) ? pose : 0
         // přesné hodnoty: po doběhnutí animace nesmí zůstat kresba z předposledního snímku
         const key = `${medial}|${whole}|${boost}|${m.deps.map((j) => a[j]).join()}`

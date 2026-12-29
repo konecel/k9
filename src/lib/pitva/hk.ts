@@ -122,7 +122,7 @@ const LIST: MuscleSource[] = [
  a:'!r-194,520 !r-190,600 !r-184,680',b:'!r-179,520 !r-176,600 !r-172,680',
  z:'loketní kost (vnitřní strana)',u:'vřetenní kost',f:'Otáčí předloktí dovnitř (pronace) a drží obě kosti u sebe.',note:'Otáčí tlapu dlaní dolů. Z boku to vidět není.'},
 // ---------- povrch ----------
-{id:'lat',flow:0,lat:'m. latissimus dorsi',l:1,act:{scap:-12,sho:-20},swell:1,bk:.3,
+{id:'lat',med:1,flow:0,lat:'m. latissimus dorsi',l:1,act:{scap:-12,sho:-20},swell:1,bk:.3,
  a:'x-238,78 x-229,116 s-243,164 h-243,241 h-234,294',b:'x29,110 x-29,173 x-88,235 x-148,272 h-216,316',oc:'x-104,89',ic:'h-228,312',
  // širokou povázkou je fascia thoracolumbalis (trup.ts), zapsaná jako samostatná blána
  z:'hrudní a bederní povázka (trny T6–T13 a bederních obratlů) a poslední dvě až tři žebra',u:'drsnatina velkého oblého svalu na vnitřní straně pažní kosti',f:'Ohýbá rameno a táhne končetinu dozadu; když noha stojí, táhne trup dopředu.'},
