@@ -89,6 +89,8 @@ export interface MuscleSource {
   ghost?: 1
   /** kožní sval: v pohledu na celého psa se neukazuje, jen v jeho oblasti */
   skin?: 1
+  /** sval má vlastní namalovaný obrázek: kreslí se vždy celý, kresba z čar zůstává jen pro pohled zevnitř */
+  painted?: 1
   /** začátek */
   z: string
   /** úpon */
@@ -255,19 +257,20 @@ const PK: MuscleSource[] = [
 ]
 
 /** svaly o dvou bříškách jsou v modelu po částech */
-const PARTS: Record<string, string[]> = { trap: ['trapc', 'trapt'], delt: ['delt', 'delt2'] }
+// krční část m. trapezius je namalovaná zvlášť (trap_over), z modelu je jen hrudní
+const PARTS: Record<string, string[]> = { trap: ['trapt'], delt: ['delt', 'delt2'] }
 
 /** obrázek, obrys a střední čára místo kresby z čar: buď namalovaný (kresbaObrazky.ts), nebo z modelu. Kresba
  *  z čar zůstává pro pohled zevnitř a u hlubších svalů, ze kterých model ukazuje jen kousek, i pro chvíli, kdy je sval
  *  odkrytý nebo vybraný */
 function fromModel(m: MuscleSource): MuscleSource {
   const painted = KR[m.id]
-  const [first, ...rest] = painted ?? (PARTS[m.id] ?? [m.id]).flatMap((k) => MI[k] ?? [])
+  const [first, ...rest] = [...(painted ?? (PARTS[m.id] ?? [m.id]).flatMap((k) => MI[k] ?? [])), ...(KR[`${m.id}_over`] ?? [])]
   if (!first) return m
   const { a, b, oc, ic, to, ten, apo, af, pale, ax, sep, sp, hatch, flow, w0, w1, tf, also, inner, ...keep } = m
   const belly = (x: ModelShape): Belly => ({ a: '', b: '', model: x })
   return {
-    ...keep, ...belly(first), also: rest.map(belly),
+    ...keep, ...belly(first), also: rest.map(belly), painted: painted ? 1 : undefined,
     inner: inner ?? (m.med || (!painted && m.l > 1) ? { a, b, oc, ic, to, ten, apo, af, pale, ax, sep, sp, hatch, flow, w0, w1, tf, also } : undefined),
   }
 }

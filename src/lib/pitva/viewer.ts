@@ -300,7 +300,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
     for (const m of vis) {
       const on = m.id === sel
       // hlubší sval je z modelu vidět jen zčásti: vybraný nebo odkrytý se kreslí celý
-      const whole = medial || (m.l > 1 && Boolean(m.model) && (on || opened.has(m.reg[0])))
+      const whole = medial || (m.l > 1 && Boolean(m.model) && !m.painted && (on || opened.has(m.reg[0])))
       const main = (whole && m.inner) || m
       const drawn = [main, ...main.also].map((g, i) => {
         const id = i ? `pitva-${m.id}-${i}` : `pitva-${m.id}`
