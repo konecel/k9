@@ -316,6 +316,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
       const c = PAL[lit ? 'sel' : stretched && !marking ? 'str' : (depth(m, medial) as 1 | 2 | 3)]
       if (on) anchor = drawn[0].q.c
       const faded = Boolean(sel && moving && !on && !stretched)
+      const veiled = Boolean(m.veil && sel && !on)
       // Sval z modelu: obrázky všech bříšek v jedné skupině (jedno přebarvení a jedna linka kolem celku), na nich
       // plošky na ťuknutí. Části schované pod jiným svalem leží vespod, u vybraného svalu s ním navrchu.
       const pictures = (hidden: boolean) => drawn.map(({ q, g, id }) => {
@@ -339,8 +340,8 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
         // svaly ze sousední oblasti, které do ní zasahují, výřez neroztahují
         fit: on || region === 'all' || m.reg[0] === region,
         faded,
-        dim: marking ? 0.28 : 0,
-        html: m.ghost ? `<g opacity=".62">${html}</g>` : html,
+        dim: marking ? 0.28 : veiled ? 0.25 : 0,
+        html: m.ghost ? `<g opacity=".62">${html}</g>` : veiled ? `<g pointer-events="none">${html}</g>` : html,
       })
     }
     // svaly uvnitř od dolní čelisti (jazyk, hltan): čelist je přes ně průsvitná

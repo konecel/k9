@@ -89,6 +89,8 @@ export interface MuscleSource {
   ghost?: 1
   /** kožní sval: v pohledu na celého psa se neukazuje, jen v jeho oblasti */
   skin?: 1
+  /** kožní sval přes celý krk: leží navrchu, ale když je vybraný jiný sval, prosvítá a ťuknutí jím projde */
+  veil?: 1
   /** sval má vlastní namalovaný obrázek: kreslí se vždy celý, kresba z čar zůstává jen pro pohled zevnitř */
   painted?: 1
   /** začátek */
