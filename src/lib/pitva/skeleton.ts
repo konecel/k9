@@ -2,6 +2,7 @@
 // svaly se kreslí mezi ně. Obrázky jsou v pesObrazky.ts, orientační body v pes.ts.
 import * as pes from './pes'
 import { ART } from './pesObrazky'
+import { FACE } from './kresbaObrazky'
 import { groove, relief, stamp, type Look } from './relief'
 import { CHEST, J, L, P, backShare, chestShare, curve, d, neckShare, tr, type Angles, type XY, hipShift } from './rig'
 
@@ -103,6 +104,10 @@ function head(a: Angles, bare: boolean) {
   const hyoid = chain && `<g opacity=".65" transform="translate(13 -5)">${chain}</g>` + chain
   return g(skullTurn(a), hyoid + g(turn(a.jaw, J.jaw), bone('celist')) + bone('kran') + (bare ? '' : line(pes.orbLig, '#dce8ef', 2, .9)))
 }
+/** dolní čelist samotná: kreslí se průsvitně přes svaly, které leží uvnitř od ní */
+export const jawBone = (a: Angles) => g(skullTurn(a), g(turn(a.jaw, J.jaw), bone('celist')))
+/** oko, špička nosu a chrupavky ucha, na které se upínají svaly hlavy */
+const face = (a: Angles) => g(skullTurn(a), ['ucho', 'stitek', 'nos', 'oko'].map((k) => stamp(`pitva-face-${k}`, ...FACE[k])).join(''))
 /** jařmový oblouk: kreslí se přes svaly, pod ním prochází spánkový sval ke korunovému výběžku */
 const zygoma = (a: Angles) => g(skullTurn(a), bone('jarmo'))
 
@@ -189,6 +194,7 @@ export function skeleton(a: Angles, view: View, medial: boolean, bare = false): 
     tail(a, false),
     { key: 'zygoma', z: 6, html: zygoma(a) },
   ]
+  if (!bare) layers.push({ key: 'face', z: 8, html: face(a) })
   if (view === 'all') layers.push({ key: 'far', z: -10, html: farLimbs(a) })
   if (view === 'all' && !bare) layers.push(FOG)
   // v pohledu na trup jsou končetiny odklopené, aby bylo vidět pod ně

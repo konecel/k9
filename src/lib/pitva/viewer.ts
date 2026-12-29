@@ -3,7 +3,7 @@ import { stamp, surface, type Tip } from './relief'
 import { MUSCLES, shape, spotPath, type Muscle } from './drawing'
 import type { Sprite } from './miObrazky'
 import { L, REST, curve, d, mix, tr, type Angles, type Joint, type XY } from './rig'
-import { skeleton, type Layer } from './skeleton'
+import { jawBone, skeleton, type Layer } from './skeleton'
 import { depth, inView, shown, type Selection, type View } from './state'
 
 interface Callbacks {
@@ -42,6 +42,8 @@ const WORDS: [Joint, string, string, string][] = [
 /** pořadí mezi vrstvami kostry (viz Layer.z) */
 const zone = (m: Muscle, medial: boolean) => {
   if (m.ghost) return 30
+  // namalovaný sval má pořadí u obrázku
+  if (!medial && m.model?.z !== undefined) return m.model.z
   // sval z modelu je z boku vždy nad kostmi: kde kost vystupuje pod kůži, je v něm mezera
   if (medial || m.model) return 20
   if (m.reg[0] === 'hk' || m.reg[0] === 'pk') return m.under ? 9 : 20
@@ -291,7 +293,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
     const moving = pose > 0.02 && !S?.sheet
     // v ukázce úponů zůstane jen kostra, vybraný sval prosvítá
     const marking = att && Boolean(S?.att)
-    const vis = MUSCLES.filter((m) => (marking ? m.id === sel && shown(m, medial) : inView(m, region) && (m.ghost ? m.id === sel : shown(m, medial) && !removed.includes(m.id))))
+    const vis = MUSCLES.filter((m) => (marking ? m.id === sel && shown(m, medial) : inView(m, region) && (m.ghost ? m.id === sel : shown(m, medial) && !removed.includes(m.id) && !(m.skin && region === 'all' && m.id !== sel))))
     const items: (Item & { l: number })[] = skeleton(a, region, medial, !vis.length && !att).map((x: Layer) => ({ ...x, l: 0 }))
     // oblasti, kde už je něco z povrchové vrstvy odebrané
     const opened = new Set(MUSCLES.filter((m) => m.l === 1 && removed.includes(m.id)).map((m) => m.reg[0]))
@@ -341,6 +343,9 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
         html: m.ghost ? `<g opacity=".62">${html}</g>` : html,
       })
     }
+    // svaly uvnitř od dolní čelisti (jazyk, hltan): čelist je přes ně průsvitná
+    const inside = (z?: number) => z !== undefined && z >= 17 && z < 19
+    if (!medial && !marking && vis.some((m) => [m, ...m.also].some((g) => inside(g.model?.z)))) items.push({ key: 'jaw', z: 19, l: 0, html: `<g opacity=".42" pointer-events="none">${jawBone(a)}</g>` })
     // poutko jen nad vlastní kresbou; v pohledu zvenku jsou šlachy součástí obrázků z modelu
     const banded = vis.filter((m) => BAND_OVER.includes(m.id))
     if (!marking && banded.length && (medial || !banded.some((m) => m.model))) {

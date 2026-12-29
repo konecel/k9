@@ -19,6 +19,7 @@ import { HK } from './hk'
 import { TRUP } from './trup'
 import { HLAVA } from './hlava'
 import { ATTACHMENTS } from './attachments'
+import { KR } from './kresbaObrazky'
 import { MI, type ModelShape } from './miObrazky'
 
 export type { Joint }
@@ -86,6 +87,8 @@ export interface MuscleSource {
   seg?: 1
   /** tenký podkožní sval: kreslí se průsvitně a jen když je vybraný */
   ghost?: 1
+  /** kožní sval: v pohledu na celého psa se neukazuje, jen v jeho oblasti */
+  skin?: 1
   /** začátek */
   z: string
   /** úpon */
@@ -254,16 +257,18 @@ const PK: MuscleSource[] = [
 /** svaly o dvou bříškách jsou v modelu po částech */
 const PARTS: Record<string, string[]> = { trap: ['trapc', 'trapt'], delt: ['delt', 'delt2'] }
 
-/** obrázek, obrys a střední čára z modelu místo vlastní kresby; ta zůstává pro pohled zevnitř a u hlubších svalů,
- *  ze kterých model ukazuje jen kousek, i pro chvíli, kdy je sval odkrytý nebo vybraný */
+/** obrázek, obrys a střední čára místo kresby z čar: buď namalovaný (kresbaObrazky.ts), nebo z modelu. Kresba
+ *  z čar zůstává pro pohled zevnitř a u hlubších svalů, ze kterých model ukazuje jen kousek, i pro chvíli, kdy je sval
+ *  odkrytý nebo vybraný */
 function fromModel(m: MuscleSource): MuscleSource {
-  const [first, ...rest] = (PARTS[m.id] ?? [m.id]).flatMap((k) => MI[k] ?? [])
+  const painted = KR[m.id]
+  const [first, ...rest] = painted ?? (PARTS[m.id] ?? [m.id]).flatMap((k) => MI[k] ?? [])
   if (!first) return m
   const { a, b, oc, ic, to, ten, apo, af, pale, ax, sep, sp, hatch, flow, w0, w1, tf, also, inner, ...keep } = m
   const belly = (x: ModelShape): Belly => ({ a: '', b: '', model: x })
   return {
     ...keep, ...belly(first), also: rest.map(belly),
-    inner: inner ?? (m.med || m.l > 1 ? { a, b, oc, ic, to, ten, apo, af, pale, ax, sep, sp, hatch, flow, w0, w1, tf, also } : undefined),
+    inner: inner ?? (m.med || (!painted && m.l > 1) ? { a, b, oc, ic, to, ten, apo, af, pale, ax, sep, sp, hatch, flow, w0, w1, tf, also } : undefined),
   }
 }
 
