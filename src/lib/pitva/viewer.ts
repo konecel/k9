@@ -313,7 +313,12 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
         if (cached?.key !== key) shapes.set(id, (cached = { key, q: shape(g, a, boost) }))
         return { id, q: cached.q, g }
       })
-      const stretched = moving && !on && !m.sheet && drawn[0].q.ratio > 1.05
+      // Protahuje se protihráč: sval, který v některém hýbaném kloubu dělá opak. Na délku obrázku se spolehnout
+      // nedá (dlouhé šlachy a části mimo kloub změnu zředí), takže ta rozhoduje jen u protihráče, který v jiném
+      // kloubu zároveň pomáhá, a u svalu bez protichůdné činnosti, kde se obarví až výrazné prodloužení.
+      const moved = S ? (Object.keys(S.act) as Joint[]) : []
+      const against = moved.some((k) => (m.act[k] ?? 0) * S!.act[k]! < 0), along = moved.some((k) => (m.act[k] ?? 0) * S!.act[k]! > 0)
+      const stretched = moving && !on && !m.sheet && (against ? !along || drawn[0].q.ratio > 1.01 : drawn[0].q.ratio > 1.05)
       const lit = on && !marking
       const c = PAL[lit ? 'sel' : stretched && !marking ? 'str' : (depth(m, medial) as 1 | 2 | 3)]
       if (on) anchor = drawn[0].q.c
@@ -349,9 +354,9 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
     // svaly uvnitř od dolní čelisti (jazyk, hltan): čelist je přes ně průsvitná
     const inside = (z?: number) => z !== undefined && z >= 17 && z < 19
     if (!medial && !marking && vis.some((m) => [m, ...m.also].some((g) => inside(g.model?.z)))) items.push({ key: 'jaw', z: 19, l: 0, html: `<g opacity=".42" pointer-events="none">${jawBone(a)}</g>` })
-    // poutko jen nad vlastní kresbou; v pohledu zvenku jsou šlachy součástí obrázků z modelu
+    // poutko jen nad vlastní a namalovanou kresbou; u obrázků z modelu jsou šlachy jejich součástí
     const banded = vis.filter((m) => BAND_OVER.includes(m.id))
-    if (!marking && banded.length && (medial || !banded.some((m) => m.model))) {
+    if (!marking && banded.length && (medial || !banded.some((m) => m.model && !m.painted))) {
       const q = BAND.map((p) => tr(p, a)), path = d(curve([...q, q[0]])) + 'Z'
       const fibres = BAND_FIBRES.map((f) => `<path d="${d(curve(f.map((p) => tr(p, a))))}" fill="none" stroke="#a89f95" stroke-width=".6" opacity=".7"/>`).join('')
       // uprostřed světlejší a ke krajům tmavší, ať vypadá, že zápěstí obtáčí
