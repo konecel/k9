@@ -41,6 +41,8 @@ export interface MuscleSource {
   remark?: string
   /** svaly ze stejné vrstvy, které ho zakrývají: při výběru ze seznamu se odeberou taky */
   cover?: string[]
+  /** pořadí mezi vrstvami kostry, dokud není vybraný: hluboký sval neleží přes záda a břišní stěnu */
+  depth?: number
   /** inervace, pokud je doplněná */
   n?: string
   /** pohled zvenku: 1 povrchová, 2 střední, 3 hluboká vrstva; 4 = sval je vidět jen zevnitř */
@@ -114,7 +116,7 @@ export interface MuscleSource {
 
 const PK: MuscleSource[] = [
 // hluboká vrstva
-{id:'ilio',med:2,under:true,lat:'m. iliopsoas',l:3,act:{hip:35},bk:.8,
+{id:'ilio',depth:4,med:2,under:true,lat:'m. iliopsoas',l:3,act:{hip:35},bk:.8,
  a:'=p204,106 =p230,125 =p257,147 =p283,171 =p307,198 =f328,231',b:'=p192,122 =p213,143 =p237,165 =p262,189 =p288,214 =f320,241',ic:'=f330,241',oc:'=p194,108',
  w0:10,w1:6,
  ax:'=f325,242 =f331,239',

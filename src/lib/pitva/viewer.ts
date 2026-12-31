@@ -342,7 +342,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
         : drawn.map((x) => belly(x.q, x.g, x.id, c, lit)).join('') + sheet(`pitva-${m.id}-p`, drawn.map((x) => x.q.pale).join(''), m.fa ?? grain(m))
       items.push({
         // sval se schovanou částí leží pod tím, který ji kryje; vybraný sval z modelu je navrchu své vrstvy
-        key: m.id, id: m.id, z: zone(m, medial), l: depth(m, medial) + (main.model ? (on ? -.1 : under ? .25 : 0) : 0),
+        key: m.id, id: m.id, z: m.depth !== undefined && !on && !medial ? m.depth : zone(m, medial), l: depth(m, medial) + (main.model ? (on ? -.1 : under ? .25 : 0) : 0),
         // obrázek po dílech hlásí větší rozměry, než má: výřez se měří z obrysu
         box: main.model ? drawn.flatMap((x) => x.q.pts) : undefined,
         // svaly ze sousední oblasti, které do ní zasahují, výřez neroztahují
