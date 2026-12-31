@@ -262,8 +262,26 @@ function solid(from: XY[], to: XY[]): string | null | undefined {
   return `matrix(${[a, b, -b, a].map((v) => v.toFixed(4)).join(' ')} ${tx.toFixed(2)} ${ty.toFixed(2)})`
 }
 
-function modelShape(m: Muscle, a: Angles, boost: number): Shape {
-  const mesh = meshOf(m), from = posed(m.axis, REST), to = posed(m.axis, a), before = len(from), after = len(to)
+/** přechod svalu do povázky: shift = o kolik se posunul, at = který konec kresby ho drží (úpon svalu, začátek povázky) */
+export interface Drag { shift: XY; at: 'start' | 'end' }
+
+/** o kolik se posune úpon svalu, když za sebou povázku přitáhne o by směrem ke svému začátku */
+export function pullOf(m: Muscle, a: Angles, by: number): XY {
+  const axis = posed(m.axis, a), [x, y] = unit(axis.at(-1)!, axis[0])
+  return [x * by, y * by]
+}
+
+/** posune konec čáry, který přechází do povázky, a dál od něj posunu plynule ubývá */
+function dragged(line: XY[], { shift, at }: Drag): XY[] {
+  const acc = len(line), total = acc.at(-1)! || 1
+  return line.map(([x, y], i): XY => {
+    const w = at === 'end' ? acc[i] / total : 1 - acc[i] / total
+    return [x + shift[0] * w, y + shift[1] * w]
+  })
+}
+
+function modelShape(m: Muscle, a: Angles, boost: number, drag?: Drag): Shape {
+  const mesh = meshOf(m), from = posed(m.axis, REST), bent = posed(m.axis, a), to = drag ? dragged(bent, drag) : bent, before = len(from), after = len(to)
   const total = after.at(-1)!, end = m.model!.belly ?? 1
   // u svalu, jehož obrázek zahrnuje i šlachu, se mění a vyklene jen bříško (end = jeho díl délky)
   const ratio = 1 + (total - m.L0) / (m.belly0 * end)
@@ -299,8 +317,8 @@ function hatch(pts: XY[], deg: number, rnd: () => number, light: string[], dark:
     P.forEach(([au,av],i)=>{const[bu,bv]=P[(i+1)%P.length];if((av<v)!==(bv<v)){const u=au+(bu-au)*(v-av)/(bv-av);u0=Math.min(u0,u);u1=Math.max(u1,u)}})
     if(u1>u0)(j%2?light:dark).push(d(Array.from({length:9},(_,i): XY=>{const u=u0+(u1-u0)*i/8,w=v+wob*Math.sin(i*.8);return[u*c-w*s,u*s+w*c]})))}
 }
-export function shape(m: Muscle, a: Angles, boost: number): Shape {
-  if(m.model)return modelShape(m,a,boost)
+export function shape(m: Muscle, a: Angles, boost: number, drag?: Drag): Shape {
+  if(m.model)return modelShape(m,a,boost,drag)
   const{A,B,C,to,total}=spine(m,a);
   // šlacha se nenatahuje: celá změna délky připadá na bříško
   const ratio=1+(total-m.L0)/m.belly0,k0=boost?1+.45*boost:Math.min(1.7,Math.max(.8,Math.pow(Math.max(.5,ratio),-1.8))),k=1+(k0-1)*(m.bk??1);

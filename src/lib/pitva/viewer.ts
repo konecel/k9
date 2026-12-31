@@ -1,10 +1,10 @@
 // Ovládání kresby: vykreslení do <svg>, popisek, ťuknutí a tažení prstem, animace stahu.
 import { faintIds, moveIds } from './moves'
 import { stamp, surface, type Tip } from './relief'
-import { MUSCLES, shape, spotPath, type Muscle } from './drawing'
+import { MUSCLES, pullOf, shape, spotPath, type Muscle } from './drawing'
 import type { Sprite } from './miObrazky'
 import { L, REST, curve, d, mix, tr, type Angles, type Joint, type XY } from './rig'
-import { jawBone, skeleton, type Layer } from './skeleton'
+import { acromion, jawBone, skeleton, type Layer } from './skeleton'
 import { depth, inView, shown, type Selection, type View } from './state'
 
 interface Callbacks {
@@ -139,15 +139,23 @@ function picture({ warp }: ReturnType<typeof shape>, id: string, [url, x, y, w, 
   return warp.tiles!.map((t, j) => `<clipPath id="mc-${id}-${j}"><path d="${t.clip}"/></clipPath><g transform="${t.matrix}" clip-path="url(#mc-${id}-${j})">${use}</g>`).join('')
 }
 
-/** přebarvení obrázku svalu: světlost zůstane, barva se změní a kolem vybraného je tmavá linka */
-const tintFilter = (name: string, color: string, edge: number) => {
+/** světlost → barva vybraného svalu: svalovina oranžová, šlachové a povázkové plochy světle oranžové */
+const RAMP = `<feColorMatrix type="matrix" values=".2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 0 0 0 1 0"/><feComponentTransfer result="tint"><feFuncR type="table" tableValues=".55 .93 .99 .96 .99"/><feFuncG type="table" tableValues=".35 .59 .7 .76 .87"/><feFuncB type="table" tableValues=".07 .12 .3 .5 .68"/></feComponentTransfer>`
+
+/** přebarvení obrázku svalu: světlost zůstane, barva se změní a kolem vybraného je tmavá linka;
+ *  joined = sval, který přechází v povázku: světlé šlachové části se nezbarví do žluta, ale do stejné světle
+ *  oranžové jako napjatá povázka, a linka vede jen vně obrázku, ať neprosvítá na přechodu do ztracena */
+const tintFilter = (name: string, color: string, edge: number, joined = false) => {
   const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255)
   const matrix = rgb.map((c) => [.2126, .7152, .0722].map((l) => (c * 1.6 * l).toFixed(3)).join(' ') + ` 0 ${(c * .58).toFixed(3)}`).join(' ')
   return `<filter id="pitva-${name}" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
-    <feColorMatrix type="matrix" values="${matrix} 0 0 0 1 0" result="tint"/>
-    ${edge ? `<feMorphology in="SourceAlpha" operator="dilate" radius="${edge}" result="grown"/><feFlood flood-color="#23201c"/><feComposite in2="grown" operator="in" result="line"/><feMerge><feMergeNode in="line"/><feMergeNode in="tint"/></feMerge>` : ''}
+    ${joined ? RAMP : `<feColorMatrix type="matrix" values="${matrix} 0 0 0 1 0" result="tint"/>`}
+    ${edge ? `<feMorphology in="SourceAlpha" operator="dilate" radius="${edge}" result="grown"/><feFlood flood-color="#23201c"/><feComposite in2="grown" operator="in" result="line"/>${joined ? `<feComponentTransfer in="SourceAlpha" result="body"><feFuncA type="linear" slope="6"/></feComponentTransfer><feComposite in="line" in2="body" operator="out" result="line"/>` : ''}<feMerge><feMergeNode in="line"/><feMergeNode in="tint"/></feMerge>` : ''}
   </filter>`
 }
+
+/** povázka napjatá vybraným svalem: zůstane průsvitná i s vlákny, jen se zbarví do světle oranžova */
+const TENSE = `<filter id="pitva-ten" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".074 .25 .025 0 .66 .16 .536 .054 0 .12 .16 .536 .054 0 -.12 0 0 0 1 0"/></filter>`
 
 const FIBRES = [[1.5, .9, .6, .34, 0], [3.8, .6, .4, .16, 1], [6.4, 1.2, .35, .2, 0], [9.6, .7, .8, .24, 0], [12.9, 1.1, .4, .13, 1], [14.8, .5, .45, .21, 0], [18.1, 1.3, .3, .16, 0], [20.6, .8, .65, .29, 0]]
 const grains = new WeakMap<Muscle, number>()
@@ -221,7 +229,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
   interface Item { key: string; html: string; z: number; id?: string; faded?: boolean; fit?: boolean; dim?: number; box?: XY[] }
   const art = document.createElementNS('http://www.w3.org/2000/svg', 'g')
   const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs')
-  defs.innerHTML = tintFilter('sel', PAL.sel, 1.3) + tintFilter('str', PAL.str, 0)
+  defs.innerHTML = tintFilter('sel', PAL.sel, 1.3) + tintFilter('str', PAL.str, 0) + tintFilter('joined', PAL.sel, 1.3, true) + TENSE
   svg.replaceChildren(defs, art)
   const nodes = new Map<string, { el: SVGGElement; html: string }>()
   const shapes = new Map<string, { key: string; q: ReturnType<typeof shape> }>()
@@ -297,7 +305,10 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
     const marking = att && Boolean(S?.att)
     // skupina si bere i svaly, které patří do jiné oblasti (např. serratus ventralis u nádechu)
     const group = move ? moveIds(move) : [], back = move ? faintIds(move) : []
-    const vis = MUSCLES.filter((m) => (marking ? m.id === sel && shown(m, medial) : (inView(m, region) || group.includes(m.id)) && (m.ghost ? m.id === sel : shown(m, medial) && !removed.includes(m.id) && !(m.skin && region === 'all' && m.id !== sel))))
+    // povázky, do kterých vybraný sval přechází: svítí s ním (i když patří do jiné oblasti) a při stahu se za ním posunou
+    const tied = (!marking && S?.fascia) || []
+    const tug = moving && S?.pull ? pullOf(S, a, S.pull * pose) : null
+    const vis = MUSCLES.filter((m) => (marking ? m.id === sel && shown(m, medial) : (inView(m, region) || group.includes(m.id) || tied.includes(m.id)) && (m.ghost ? m.id === sel : shown(m, medial) && !removed.includes(m.id) && !(m.skin && region === 'all' && m.id !== sel))))
     const items: (Item & { l: number })[] = skeleton(a, region, medial, !vis.length && !att).map((x: Layer) => ({ ...x, l: 0 }))
     // oblasti, kde už je něco z povrchové vrstvy odebrané
     const opened = new Set(MUSCLES.filter((m) => m.l === 1 && removed.includes(m.id)).map((m) => m.reg[0]))
@@ -312,9 +323,10 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
         const id = i ? `${name}-${i}` : name
         const boost = on && !g.sheet && (g.swell || !Object.keys(g.act).length) ? pose : 0
         // přesné hodnoty: po doběhnutí animace nesmí zůstat kresba z předposledního snímku
-        const key = `${medial}|${whole}|${boost}|${m.deps.map((j) => a[j]).join()}`
+        const drag = tug && (on || m.id === tied[0]) ? { shift: tug, at: on ? 'end' as const : 'start' as const } : undefined
+        const key = `${medial}|${whole}|${boost}|${m.deps.map((j) => a[j]).join()}|${drag ? drag.shift.join() : ''}`
         let cached = shapes.get(id)
-        if (cached?.key !== key) shapes.set(id, (cached = { key, q: shape(g, a, boost) }))
+        if (cached?.key !== key) shapes.set(id, (cached = { key, q: shape(g, a, boost, drag) }))
         return { id, q: cached.q, g }
       })
       // Protahuje se protihráč: sval, který v některém hýbaném kloubu dělá opak. Na délku obrázku se spolehnout
@@ -326,7 +338,8 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
       const lit = on && !marking
       const c = PAL[lit ? 'sel' : stretched && !marking ? 'str' : (depth(m, medial) as 1 | 2 | 3)]
       if (on) anchor = drawn[0].q.c
-      const faded = Boolean(sel && moving && !on && !stretched) || (!on && back.includes(m.id))
+      const tense = tied.includes(m.id)
+      const faded = !tense && (Boolean(sel && moving && !on && !stretched) || (!on && back.includes(m.id)))
       const veiled = Boolean(m.veil && sel && !on)
       // Sval z modelu: obrázky všech bříšek v jedné skupině (jedno přebarvení a jedna linka kolem celku), na nich
       // plošky na ťuknutí. Části schované pod jiným svalem leží vespod, u vybraného svalu s ním navrchu.
@@ -334,7 +347,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
         const sprite = hidden ? g.model?.hid : g.model?.img
         return sprite ? picture(q, hidden ? `${id}-h` : id, sprite) : ''
       }).join('')
-      const tint = lit ? 'sel' : stretched && !marking ? 'str' : ''
+      const tint = lit ? (m.fascia ? 'joined' : 'sel') : tense ? 'ten' : stretched && !marking ? 'str' : ''
       const tinted = (body: string) => (tint && body ? `<g filter="url(#pitva-${tint})" pointer-events="none">${body}</g>` : body)
       const hits = main.model ? drawn.map(({ q }) => `<path class="belly" d="${q.outline}" fill="transparent"/><path d="${q.line}" fill="none" stroke="transparent" stroke-width="14"/>`).join('') : ''
       const under = main.model ? pictures(true) : ''
@@ -355,6 +368,9 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
         html: m.ghost ? `<g opacity=".62">${html}</g>` : veiled ? `<g pointer-events="none">${html}</g>` : html,
       })
     }
+    // nadpažek leží přes šlachu m. infraspinatus, ale pod povrchovými svaly
+    const infr = !medial && !marking && vis.find((m) => m.id === 'infr')
+    if (infr) items.push({ key: 'acr', z: zone(infr, medial), l: depth(infr, medial) - .5, html: `<g pointer-events="none">${acromion(a)}</g>` })
     // svaly uvnitř od dolní čelisti (jazyk, hltan): čelist je přes ně průsvitná
     const inside = (z?: number) => z !== undefined && z >= 17 && z < 19
     if (!medial && !marking && vis.some((m) => [m, ...m.also].some((g) => inside(g.model?.z)))) items.push({ key: 'jaw', z: 19, l: 0, html: `<g opacity=".42" pointer-events="none">${jawBone(a)}</g>` })

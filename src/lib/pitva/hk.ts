@@ -49,11 +49,12 @@ const LIST: MuscleSource[] = [
  z:'zadní strana dolního konce pažní kosti (kolem okovcové jámy)',u:'zevní strana olecranonu',f:'Pomáhá natahovat loket, brání skřípnutí kloubního pouzdra a snímá polohu lokte (propriocepce).'},
 {id:'supr',med:2,lat:'m. supraspinatus',l:2,act:{sho:22},swell:1,bk:.6,
  a:'!s-227,111 !s-251,132 !s-272,154 !s-286,182 !s-292,210 !h-297,234 !h-299,250',b:'!s-197,108 !s-210,131 !s-226,156 !s-244,183 !s-260,210 !h-274,234 !h-285,250',oc:'!s-212,103',ic:'!h-294,258', to:'!s-214,101',
-  z:'nadhřebenová jáma lopatky',u:'velký hrbolek pažní kosti',f:'Natahuje rameno a drží ho stabilní.'},
+  z:'fossa supraspinata a hřeben lopatky',u:'velký hrbolek pažní kosti (tuberculum majus)',n:'n. suprascapularis',f:'Natahuje ramenní kloub a vede končetinu dopředu; rameno také stabilizuje.'},
 {id:'infr',lat:'m. infraspinatus',l:2,act:{sho:-10},swell:1,bk:.6,
  a:'!s-186,113 !s-201,134 !s-216,156 !s-232,181 !s-249,207 !s-265,232 !h-280,250',b:'!s-152,128 !s-158,152 !s-178,174 !s-203,190 !s-224,213 !s-244,237 !h-268,262',oc:'!s-156,115 !s-170,105',ic:'!h-276,262',
  ten:['!h-277,255 !h-291,263'],w0:6,w1:4,
- z:'podhřebenová jáma lopatky',u:'ploška na zevní straně velkého hrbolku pažní kosti',f:'Stabilizuje rameno zvenku (funguje jako boční vaz), otáčí paži ven a odtahuje ji; podle polohy rameno natahuje nebo ohýbá.'},
+ z:'fossa infraspinata a hřeben lopatky',u:'pod velkým hrbolkem pažní kosti (facies m. infraspinati)',n:'n. suprascapularis',f:'Stabilizuje ramenní kloub ze strany a odtahuje končetinu (abdukce); jeho šlacha působí jako boční vaz kloubu.',
+ remark:'Kde šlacha přechází přes velký hrbolek, leží pod ní tíhový váček (bursa). Otáčí také paži ven; 3D atlas ho uvádí jako ohybač ramene.'},
 {id:'brach',lin:1,med:2,lat:'m. brachialis',l:2,act:{elb:42},swell:1,bk:.8,
  a:'!h-262,286 !h-283,320 !h-276,352 !h-252,390 !h-226,424 !r-208,478',b:'!h-242,286 !h-252,320 !h-240,352 !h-222,386 !h-207,420 !r-193,482',oc:'!h-252,274',ic:'!r-199,490',
  z:'zadní strana horní třetiny pažní kosti',u:'vřetenní a loketní kost pod loktem',f:'Ohýbá loket. Je to spíš slabší ohýbač.'},
@@ -129,7 +130,7 @@ const LIST: MuscleSource[] = [
  a:'!r-194,520 !r-190,600 !r-184,680',b:'!r-179,520 !r-176,600 !r-172,680',
  z:'loketní kost (vnitřní strana)',u:'vřetenní kost',f:'Otáčí předloktí dovnitř (pronace) a drží obě kosti u sebe.',note:'Otáčí tlapu dlaní dolů. Z boku to vidět není.'},
 // ---------- povrch ----------
-{id:'lat',med:1,flow:0,lat:'m. latissimus dorsi',l:1,act:{scap:-12,sho:-20},swell:1,bk:.3,
+{id:'lat',fascia:['ftl'],med:1,flow:0,lat:'m. latissimus dorsi',l:1,act:{scap:-12,sho:-20},swell:1,bk:.3,
  a:'x-238,78 x-229,116 s-243,164 h-243,241 h-234,294',b:'x29,110 x-29,173 x-88,235 x-148,272 h-216,316',oc:'x-104,89',ic:'h-228,312',
  // širokou povázkou je fascia thoracolumbalis (trup.ts), zapsaná jako samostatná blána
  z:'fascia thoracolumbalis, trny bederních obratlů a trny T6–T13',u:'tuberositas teres major na pažní kosti; spolu s m. teres major a hlubokým prsním svalem přechází do vnitřní povázky předloktí',n:'n. thoracodorsalis',f:'Ohýbá rameno a ve švihu táhne nezatíženou končetinu dozadu. Přitahuje ji k trupu a brzdí její pohyb dopředu. Když noha stojí, táhne hrudník dopředu a mírně napřimuje páteř. Působí proti m. brachiocephalicus.',

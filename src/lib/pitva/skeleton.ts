@@ -104,6 +104,12 @@ function head(a: Angles, bare: boolean) {
   return g(skullTurn(a), hyoid + g(turn(a.jaw, J.jaw), bone('celist')) + bone('kran') + (bare ? '' : line(pes.orbLig, '#dce8ef', 2, .9)))
 }
 /** dolní čelist samotná: kreslí se průsvitně přes svaly, které leží uvnitř od ní */
+/** nadpažek (akromion): šlacha m. infraspinatus vede pod ním, proto se kreslí ještě jednou přes ni */
+const ACROMION = 'M-243 220-240 217-234 212-227 202-218 189-210 172-211 186-215 201-217 218-219 228-224 232-230 232-236 228-242 224Z'
+export const acromion = (a: Angles) => {
+  const [url, x, y, w, h] = ART.lopatka
+  return g(turn(a.scap, J.scap), `<clipPath id="pes-acr"><path d="${ACROMION}"/></clipPath><g clip-path="url(#pes-acr)">${stamp('pes-lopatka', url, x, y, w, h)}</g>`)
+}
 export const jawBone = (a: Angles) => g(skullTurn(a), g(turn(a.jaw, J.jaw), bone('celist')))
 /** jařmový oblouk: kreslí se přes svaly, pod ním prochází spánkový sval ke korunovému výběžku */
 const zygoma = (a: Angles) => g(skullTurn(a), bone('jarmo'))

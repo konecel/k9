@@ -41,6 +41,10 @@ export interface MuscleSource {
   remark?: string
   /** svaly ze stejné vrstvy, které ho zakrývají: při výběru ze seznamu se odeberou taky */
   cover?: string[]
+  /** povázky, do kterých sval přechází: při výběru svítí s ním a při stahu nezešednou */
+  fascia?: string[]
+  /** o kolik se při plném stahu posune jeho přechod do první z nich (v bodech kresby) */
+  pull?: number
   /** pořadí mezi vrstvami kostry, dokud není vybraný: hluboký sval neleží přes záda a břišní stěnu */
   depth?: number
   /** inervace, pokud je doplněná */
@@ -235,7 +239,7 @@ const PK: MuscleSource[] = [
  a:'=p344,242 =f334,283 =f325,329 =f320,378 =t322,419~0.6 =t329,446 =t336,460',b:'=p395,232 =f421,268 =f428,312 =f419,357 =t399,404~0.6 =t377,439 =t356,460',oc:'=p370,229',ic:'=t342,462',
  ax:'=t340,462',ten:['=t390,478~0.8 =t425,503 =t455,535 =m481,566'],w0:4,w1:2.2,
  z:'spona pánevní',u:'hřeben holenní kosti zevnitř, povázka bérce a přídatnou šlachou patní hrbol',f:'Přitahuje končetinu, natahuje kyčel, ohýbá koleno a natahuje hlezno.',remark:'Jiný studijní seznam uvádí, že pomáhá koleno natahovat (hlavně když noha stojí), ne ohýbat. Ověř si to.'},
-{id:'tfl',lat:'m. tensor fasciae latae',l:1,act:{hip:25,stifle:10},bk:.5,
+{id:'tfl',lat:'m. tensor fasciae latae',l:1,fascia:['fl'],pull:13,act:{hip:25,stifle:10},bk:.5,
  a:'=p236,139 =p240,173 =p253,212 =f267,254 =f281,296 =f292,332 =f300,353',b:'=p247,136 =p270,160 =p299,180 =p327,199 =f351,214',ic:'=f296,326 =f300,283 =f309,246 =f330,229',
  z:'hrbol kyčelní kosti (tuber coxae)',u:'vějířovitě do stehenní povázky (fascia lata) a dál do bércové',f:'Napíná stehenní povázku, ohýbá kyčel, natahuje koleno a ve švihu vede nohu dopředu.'},
 {id:'glm',lat:'m. gluteus medius',l:1,act:{hip:-28},bk:.6,
@@ -248,7 +252,7 @@ const PK: MuscleSource[] = [
  w0:8,w1:5,
  ax:'=f356,240 =f356,246',
  z:'křížová kost a první ocasní obratle, zčásti sakrotuberální vaz',u:'hýžďová drsnatina (tuberositas glutea) pod velkým chocholíkem',f:'Natahuje kyčel, odtahuje končetinu, vede ji dozadu a otáčí ven.'},
-{id:'bf',sp:1,lat:'m. biceps femoris',l:1,act:{hip:-22,stifle:-15,hock:-10},bk:.45,
+{id:'bf',sp:1,lat:'m. biceps femoris',fascia:['fl'],l:1,act:{hip:-22,stifle:-15,hock:-10},bk:.45,
  a:'=p394,151 =p383,156 =p372,170 =p352,200 =f342,233 =f339,272 =f343,312 =f353,353 =f368,391 =t386,429~0.7 =t404,465 =t420,496',b:'=p394,151 =p406,156 =p421,175 =p431,203 =f436,241 =f438,290 =f437,342 =f436,390 =t440,428~0.7 =t439,465 =t434,497',oc:'',ic:'=t428,509',
  apo:'=f350,290 =f338,338 =f322,383 =k307,403 =k316,426 =t336,453 =t364,476 =t394,495 =t424,509 =t430,480 =t418,452 =f398,420 =f378,384 =f364,340',
  af:['=f338,348 =k318,402 =t332,430','=f347,382 =t342,424 =t358,452','=f360,404 =t372,446 =t396,478','=t378,428 =t394,462 =t412,492'],
