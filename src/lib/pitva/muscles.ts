@@ -35,6 +35,10 @@ export interface MuscleSource {
   reg?: Region[]
   /** latinský název */
   lat: string
+  /** části svalu: latinský název, začátek a úpon každé z nich */
+  parts?: { lat: string; z: string; u: string }[]
+  /** poznámka pod popisem, třeba když se zdroje liší */
+  remark?: string
   /** inervace, pokud je doplněná */
   n?: string
   /** pohled zvenku: 1 povrchová, 2 střední, 3 hluboká vrstva; 4 = sval je vidět jen zevnitř */

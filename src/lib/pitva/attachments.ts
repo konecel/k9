@@ -1,4 +1,4 @@
-// Kde svaly na kostře začínají (o) a kam se upínají (i): hrudní a pánevní končetina.
+// Kde svaly na kostře začínají (o) a kam se upínají (i): žvýkací a krční svaly, hrudní a pánevní končetina.
 // Zápis viz muscles.ts: jeden bod = tečka, víc bodů = čára, "Z" na konci = plocha,
 // "*" na začátku = na vnitřní straně kosti, "+" = na hraně, je vidět z obou stran. Umístění je porovnané se studijními
 // nákresy kostí; je zjednodušené a v Millerovi ještě neověřené.
@@ -68,6 +68,17 @@ export const ATTACHMENTS: Record<string, { o: string[]; i: string[] }> = {
   delt: { o: ['s-204,130 s-224,165 s-243,201', 's-266,230 s-266,240'], i: ['h-263,294 h-253,308'] },
   tfa: { o: ['s-166,170 s-146,180'], i: ['+r-106,374'] },
   abd5: { o: ['+c-141,595'], i: ['c-174,674'] },
+
+  // ---------- hlava (#d lebka, #j dolní čelist) ----------
+  temp: { o: ['#d-520,-94 #d-492,-104 #d-462,-108 #d-432,-105 #d-409,-98 #d-403,-88 #d-418,-66 #d-438,-60 #d-468,-74 #d-497,-74 #d-512,-82 Z'], i: ['+#j-494,-48 #j-489,-37 #j-493,-24'] },
+  mass: { o: ['#d-531,-47 #d-500,-44 #d-471,-41 #d-447,-39'], i: ['#j-522,11 #j-498,15 #j-473,8 #j-452,-3 #j-447,-13 #j-461,-15 #j-486,-3 #j-511,5 Z'] },
+
+  // ---------- krk (začátek a úpon podle studijních podkladů: začátek na hlavě) ----------
+  splen: { o: ['#d-401,-90 #d-403,-74 #d-412,-58', '#d-427,-46', '#n-394,-20', '#n-364,16'], i: [spines(1, 6)] },
+  semic: { o: ['#d-400,-92', '#d-404,-80 #d-410,-66 #d-418,-55'], i: ['#x-186,127 #x-158,130 #x-132,132', '#n-325,25 #n-304,54 #n-279,81 #n-254,106 #x-232,118'] },
+  lgcap: { o: ['#d-428,-45'], i: ['#n-304,54 #n-279,81 #n-254,106 #n-236,117'] },
+  lgatl: { o: ['#n-396,-18 #n-389,-4'], i: ['#x-212,122 #x-186,127 #x-158,130', '#n-325,25 #n-304,54 #n-279,81 #n-254,106 #n-236,117'] },
+  lgcer: { o: ['#x-212,122 #x-186,127 #x-158,130 #x-132,132 #x-106,134'], i: ['#n-352,47', '#n-333,71', '#n-310,97', '#n-285,112'] },
 
   // ---------- pánevní končetina ----------
   // p pánev, F stehno, T bérec, M nárt (u,h: podíl délky kosti a posun dozadu), k čéška, m prsty

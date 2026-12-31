@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui'
 import { MUSCLES } from '../lib/pitva/drawing'
 import { START, bonesOnly, cut, hasInside, pick, showLayer, showMedial, showRegion, shown, undo, type Selection } from '../lib/pitva/state'
-import { GROUPS_OF, LAYER_NAME, REGIONS } from '../lib/pitva/labels'
+import { GROUPS_OF, LAYER_NAME, REGIONS, TEAMS } from '../lib/pitva/labels'
 import { MAX_ZOOM, SPOT, createViewer } from '../lib/pitva/viewer'
 
 const LAYERS = [
@@ -106,12 +106,26 @@ export default function PitvaPage() {
             <>
               <h2 className="text-lg font-semibold italic">{muscle.lat}</h2>
               <p className="text-sm text-muted">{medial ? 'vnitřní strana' : muscle.ghost ? 'podkožní sval' : `${LAYER_NAME[muscle.l - 1]} vrstva`}</p>
-              <dl className="my-2 grid grid-cols-[5.5rem_1fr] gap-x-2 gap-y-1 text-sm">
-                <dt className="text-muted">{marking && dot(SPOT.o)}Začátek</dt><dd>{muscle.z}</dd>
-                <dt className="text-muted">{marking && muscle.att!.i.length > 0 && dot(SPOT.i)}Úpon</dt><dd>{muscle.u}</dd>
-                <dt className="text-muted">Co dělá</dt><dd>{muscle.f}</dd>
-                {muscle.n && <><dt className="text-muted">Inervace</dt><dd>{muscle.n}</dd></>}
+              <dl className="my-2 grid grid-cols-[2.25rem_1fr] gap-x-2 gap-y-1 text-sm">
+                <dt className="text-muted">{marking && dot(SPOT.o)}<abbr title="origo, začátek" className="no-underline">O</abbr></dt><dd>{muscle.z}</dd>
+                <dt className="text-muted">{marking && muscle.att!.i.length > 0 && dot(SPOT.i)}<abbr title="insertio, úpon" className="no-underline">I</abbr></dt><dd>{muscle.u}</dd>
+                {muscle.n && <><dt className="text-muted"><abbr title="nervus, inervace" className="no-underline">N</abbr></dt><dd>{muscle.n}</dd></>}
+                <dt className="text-muted"><abbr title="functio, co sval dělá" className="no-underline">F</abbr></dt><dd>{muscle.f}</dd>
               </dl>
+              {muscle.parts && (
+                <div className="mb-2 text-sm">
+                  <p className="text-muted">Části</p>
+                  <ul className="mt-1 space-y-1">
+                    {muscle.parts.map((part) => (
+                      <li key={part.lat}><span className="italic">{part.lat}</span> – O: {part.z}; I: {part.u}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {muscle.remark && <p className="mb-2 text-xs text-muted">{muscle.remark}</p>}
+              {TEAMS.filter((t) => t.ids.includes(muscle.id)).map((t) => (
+                <p key={t.title} className="mb-2 rounded-lg bg-paper p-2 text-sm"><strong>{t.title}.</strong> {t.text}</p>
+              ))}
               {muscle.att && (
                 <button
                   type="button"
@@ -142,7 +156,7 @@ export default function PitvaPage() {
             <Button variant="ghost" disabled={!removed.length} onClick={() => setState(undo)}>Vrátit poslední</Button>
           </div>
           <p className="mt-3 text-xs text-muted">
-            Zkušební verze. Kostra a povrchové svaly z boku jsou vykreslené z prostorových modelů (vytvořených v Meshy, licence CC BY 4.0). Hlubší svaly, hlava a pohled zevnitř jsou vlastní zjednodušené kresby podle studijních nákresů. Rozsah pohybu je jen názorný. Popisy (začátek, úpon, funkce) jsou zjednodušené; s Millerem jsou zatím porovnané jen u m. brachiocephalicus a m. omotransversarius.
+            Zkušební verze. Kostra a povrchové svaly z boku jsou vykreslené z prostorových modelů (vytvořených v Meshy, licence CC BY 4.0). Hlubší svaly, hlava a pohled zevnitř jsou vlastní zjednodušené kresby podle studijních nákresů. Rozsah pohybu je jen názorný. Popisy (O, I, N, F) jsou zjednodušené. U žvýkacích a krčních svalů (temporalis, masseter, splenius, semispinalis, longissimus) jsou podle studijních podkladů, s Millerem jsou zatím porovnané jen m. brachiocephalicus a m. omotransversarius.
           </p>
           {GROUPS_OF(MUSCLES, region).map((group) => (
             <div key={group.title} className="mt-3">
