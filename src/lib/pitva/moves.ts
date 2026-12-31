@@ -62,8 +62,12 @@ export const MOVES: Move[] = [
     id: 'trup-epax',
     reg: 'tr',
     title: 'Epaxiální svaly',
-    parts: [{ label: 'Nad příčnými výběžky obratlů', ids: ['ilioc', 'longi', 'spin'] }],
-    text: 'Epaxiální svaly leží dorzálně od příčných výběžků. Hlavně natahují páteř a pomáhají držet postoj.',
+    parts: [
+      { label: 'Transverzospinální systém (u trnů obratlů)', ids: ['spin', 'multi', 'multil', 'inters', 'rotat'] },
+      { label: 'Longissimový systém (uprostřed)', ids: ['longi', 'itlu'] },
+      { label: 'Iliokostální systém (nejvíc do stran)', ids: ['ilioc'] },
+    ],
+    text: 'Epaxiální svaly leží dorzálně od příčných výběžků. Hlavně natahují páteř a pomáhají držet postoj. Dělí se do tří pruhů od trnů obratlů do stran.',
   },
   {
     id: 'trup-hypax',

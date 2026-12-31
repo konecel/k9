@@ -123,7 +123,7 @@ const LIST: Entry[] = [
  z:'střední čára šíje',u:'ušní boltec',f:'Zvedá a táhne boltec dozadu.',note:'Táhne ucho dozadu.',n:'n. facialis (VII)'},
 // ---------- povrch ----------
 {id:'platy',lat:'platysma',l:1,veil:1,act:{},swell:1,bk:.1,
- z:'vazivový šev na hřbetě krku a kůže',u:'koutek úst a dolní pysk',f:'Tenká kožní svalová vrstva: táhne koutek úst dozadu.',note:'Hýbe kůží a koutkem úst.',n:'n. facialis (VII)'},
+ z:'vazivový šev na hřbetě krku a kůže',u:'tvář a koutek úst, kde přechází do m. orbicularis oris',f:'Tenká kožní svalová vrstva: táhne koutek úst dozadu.',note:'Hýbe kůží a koutkem úst.',n:'rami buccales a n. auricularis caudalis (n. facialis, VII)',remark:'Na krku se mu říká také m. cutaneus colli, v pyscích m. cutaneus faciei. Překrývá velkou část m. sphincter colli profundus.'},
 {id:'sphcol',lat:'m. sphincter colli superficialis',l:1,skin:1,act:{},swell:1,bk:.1,
  z:'povázka na spodní straně krku',u:'kůže krku',f:'Tenké příčné snopce, které svírají kůži krku.',note:'Hýbe jen kůží.',n:'n. facialis (VII)'},
 {id:'sphpro',lat:'m. sphincter colli profundus (pars palpebralis et intermedia)',l:1,skin:1,act:{},swell:1,bk:.1,
