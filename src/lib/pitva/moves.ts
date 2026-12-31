@@ -1,11 +1,11 @@
-// Skupiny svalů podle pohybu nebo úkolu: pohyby hlavy a krku, hrudní a bederní páteř, dýchání.
+// Skupiny svalů podle pohybu nebo úkolu: pohyby hlavy a krku, hrudní a bederní páteř, dýchání, hrudní závěs.
 // Společné pro všechny obrazovky pitvy.
 
 export interface Move {
   id: string
   title: string
   /** oblast, ve které se skupina nabízí; bez ní hlava a krk */
-  reg?: 'tr'
+  reg?: 'tr' | 'hk'
   /** faint: pomocné svaly se kreslí průsvitně, ať je pod nimi vidět ty hlavní */
   parts: { label: string; ids: string[]; faint?: boolean }[]
   text: string
@@ -14,6 +14,7 @@ export interface Move {
 export const MOVES_HEADING = {
   hl: 'Pohyby hlavy a krku: ťukni a na kostře zůstanou jen svaly, které pohyb dělají',
   tr: 'Páteř a dýchání: ťukni a na kostře zůstanou jen svaly dané skupiny',
+  hk: 'Svalové skupiny: ťukni a na kostře zůstanou jen svaly dané skupiny',
 } as const
 
 const HEAD = 'Pohyb hlavy nezávislý na krku se děje hlavně v atlantookcipitálním a atlantoaxiálním kloubu.'
@@ -106,8 +107,20 @@ export const MOVES: Move[] = [
     ],
     text: 'Klidový výdech je hlavně pasivní: plíce a hrudní stěna se samy vracejí. Aktivní výdech zmenšuje hrudník; břišní svaly zvyšují tlak v břiše a pomáhají tlačit bránici dopředu.',
   },
+  {
+    id: 'zaves',
+    reg: 'hk',
+    title: 'Hrudní závěs',
+    parts: [
+      { label: 'Hlavní nosný sval', ids: ['serv'] },
+      { label: 'Lopatka a hřbet', ids: ['trap', 'rhomb', 'lat'] },
+      { label: 'Prsní svaly', ids: ['pdesc', 'ptran', 'pprof'] },
+      { label: 'Krk a předek končetiny', ids: ['clbr', 'clcer', 'clmas', 'omo'] },
+    ],
+    text: 'Hrudní závěs (thoracic sling) zavěšuje hrudník mezi předními končetinami a spojuje osovou kostru s kostrou končetiny. Pes nemá funkční klíční kost, končetinu k trupu drží jen svaly. Nesou váhu trupu, řídí postavení lopatky a stabilizují hrudník ve stoji i v pohybu.',
+  },
 ]
 
 export const moveIds = (id: string) => MOVES.find((m) => m.id === id)?.parts.flatMap((p) => p.ids) ?? []
 export const faintIds = (id: string) => MOVES.find((m) => m.id === id)?.parts.flatMap((p) => (p.faint ? p.ids : [])) ?? []
-export const moveRegion = (id: string): 'hl' | 'tr' => MOVES.find((m) => m.id === id)?.reg ?? 'hl'
+export const moveRegion = (id: string): 'hl' | 'tr' | 'hk' => MOVES.find((m) => m.id === id)?.reg ?? 'hl'

@@ -157,7 +157,7 @@ export default function PitvaPage() {
             <Button variant="ghost" disabled={!muscle} onClick={() => setState(cut)}>Odpreparovat</Button>
             <Button variant="ghost" disabled={!lastCut(state)} onClick={() => setState(undo)}>Vrátit poslední</Button>
           </div>
-          {(region === 'hl' || region === 'tr') && (
+          {(region === 'hl' || region === 'tr' || region === 'hk') && (
             <div className="mt-3 rounded-lg bg-paper p-2.5">
               <h3 className="mb-1.5 text-xs font-medium text-muted">{MOVES_HEADING[region]}</h3>
               <div className="flex flex-wrap gap-1.5">

@@ -45,11 +45,11 @@ const outside = (move: string) => {
   const ids = moveIds(move)
   return here(moveRegion(move)).filter((m) => !ids.includes(m.id)).map((m) => m.id)
 }
-/** v břišní a hrudní stěně leží svaly skupiny ve vrstvách na sobě: ty nad vybraným se odklopí, ať je vidět */
+/** v břišní a hrudní stěně a v hrudním závěsu leží svaly skupiny ve vrstvách na sobě: ty nad vybraným se odklopí, ať je vidět */
 const covering = (move: string, id: string) => {
-  const m = byId(id), ids = moveIds(move)
-  if (moveRegion(move) !== 'tr') return []
-  return here('tr').filter((x) => ids.includes(x.id) && x.id !== id && (x.l < m.l || m.cover?.includes(x.id))).map((x) => x.id)
+  const m = byId(id)
+  if (moveRegion(move) === 'hl') return []
+  return moveIds(move).filter((x) => x !== id && (byId(x).l < m.l || m.cover?.includes(x)))
 }
 export function showMove(s: Selection, move: string): Selection {
   const region = moveRegion(move)
@@ -78,9 +78,9 @@ export function undo(s: Selection): Selection {
 /** výběr ze seznamu: ukáže oblast a stranu, kde sval je, vrátí ho a odebere to, co leží nad ním */
 export function pick(s: Selection, id: string): Selection {
   if (id === s.sel) return { ...s, sel: null }
-  // v přehledu pohybu zůstávají jeho svaly pohromadě a vybraný se zvýrazní; na trupu se odklopí ty, které ho zakrývají
+  // v přehledu pohybu zůstávají jeho svaly pohromadě a vybraný se zvýrazní; na trupu a v závěsu se odklopí ty, které ho zakrývají
   if (s.move && moveIds(s.move).includes(id)) {
-    const removed = moveRegion(s.move) === 'tr' ? [...outside(s.move), ...covering(s.move, id)] : s.removed.filter((x) => x !== id)
+    const removed = moveRegion(s.move) === 'hl' ? s.removed.filter((x) => x !== id) : [...outside(s.move), ...covering(s.move, id)]
     return { ...s, sel: id, removed }
   }
   const m = byId(id)
