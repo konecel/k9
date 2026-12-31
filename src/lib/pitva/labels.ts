@@ -18,6 +18,10 @@ export const TEAMS = [{
   title: 'Mm. multifidi',
   ids: ['multic', 'multi', 'multil'],
   text: 'Překrývající se snopce táhnoucí se souvisle od C2 po křížovou kost, na ocase pokračují jako m. sacrocaudalis dorsalis medialis. Jeden snopec obvykle překlene dva obratlové segmenty, dohromady tvoří stabilizační sloupec podél celé páteře.',
+}, {
+  title: 'Mm. scaleni',
+  ids: ['scald', 'scal'],
+  text: 'Pomáhají při nádechu tím, že táhnou žebra kraniálně. M. scalenus ventralis pes nemá; pokud se vyskytne, prochází ventrálně od kořenů plexus brachialis (O: processus transversi C3–C6, I: kraniální okraj 1. žebra uprostřed).',
 }]
 
 type Listed = { id: string; l: number; med?: number; reg?: Region[] }

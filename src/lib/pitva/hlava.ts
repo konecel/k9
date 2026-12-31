@@ -31,7 +31,8 @@ const LIST: Entry[] = [
  a:'n-436,50 n-448,40 n-470,44',b:'n-436,56 n-452,68 n-468,62',
  z:'trn čepovce (axis)',u:'křídlo nosiče (atlas)',f:'Otáčí atlas, a tím hlavu do strany.',note:'Otáčí hlavu do strany. Z boku to vidět není.'},
 {id:'sthy',lat:'m. sternothyroideus',l:3,act:{},swell:1,
- z:'první žeberní chrupavka a hrudní kost',u:'štítná chrupavka hrtanu',f:'Táhne hrtan dozadu při polykání.',note:'Táhne hrtan dozadu při polykání.',n:'rr. ventrales krčních nervů'},
+ z:'laterální plocha štítné chrupavky (cartilago thyroidea)',u:'manubrium sterni a 1. žebro',f:'Táhne hrtan kaudálně a stabilizuje ho při polykání.',note:'Táhne hrtan kaudálně.',n:'ventrální větve krčních nervů',
+ remark:'Jiné zdroje (Miller, 3D atlasy) uvádějí opačný směr: začátek na 1. žeberní chrupavce, úpon na štítné chrupavce.'},
 // jazyk, dno ústní a hltan: leží uvnitř od dolní čelisti
 {id:'genio',lat:'m. geniohyoideus',l:3,act:{},swell:1,
  z:'dolní čelist u brady',u:'jazylka (basihyoideum)',f:'Táhne jazylku a jazyk dopředu.',note:'Táhne jazylku dopředu.',n:'n. hypoglossus (XII)'},
@@ -64,7 +65,8 @@ const LIST: Entry[] = [
  z:'crista nuchae, processus mastoideus, kraniální křídlo atlasu a processus transversus axisu',u:'processus spinosi T1–T6, mediální dorzální raphe krku a dorzoskapulární fascie',f:'Natahuje a zvedá hlavu a krk. Při jednostranné akci ohýbá krk do strany.',n:'dorzální větve krčních nervů',
  remark:'Jiné zdroje (Miller, 3D atlasy) uvádějí opačný směr: začátek na obratlích, úpon na hlavě.'},
 {id:'sthyo',lat:'m. sternohyoideus',l:2,act:{neck:-7},swell:1,
- z:'přední konec hrudní kosti a první žeberní chrupavka',u:'jazylka (basihyoideum)',f:'Táhne jazylku a jazyk dozadu při polykání; pomáhá ohnout krk.',n:'rr. ventrales krčních nervů'},
+ z:'basihyoid (tělo jazylky)',u:'manubrium sterni a 1. žebro',f:'Táhne jazyk (s jazylkou) kaudálně.',n:'ventrální větve krčních nervů a n. hypoglossus (XII)',
+ remark:'Jiné zdroje (Miller, 3D atlasy) uvádějí opačný směr: začátek na manubriu a 1. žeberní chrupavce, úpon na basihyoidu.'},
 {id:'mylo',lat:'m. mylohyoideus',l:2,act:{},swell:1,
  z:'vnitřní plocha těla dolní čelisti',u:'střední šev mezi oběma polovinami čelisti a jazylka',f:'Zvedá dno ústní dutiny a jazyk při polykání.',note:'Zvedá dno ústní a jazyk.',n:'n. mylohyoideus (V3)'},
 {id:'temp',lat:'m. temporalis',l:2,act:{jaw:7},swell:1,
@@ -133,8 +135,12 @@ const LIST: Entry[] = [
  z:'chrupavka boltce',u:'okraj boltce (helix)',f:'Mění tvar vchodu do ucha.',note:'Mění tvar boltce.',n:'n. facialis (VII)'},
 {id:'traghel',lat:'m. tragohelicinus',l:1,act:{},swell:1,
  z:'tragus',u:'okraj boltce (helix)',f:'Zužuje vchod do zvukovodu.',note:'Zužuje vchod do ucha.',n:'n. facialis (VII)'},
-{id:'stceph',lat:'m. sternocephalicus (pars occipitalis et mastoidea)',l:1,act:{neck:-14,poll:-9},swell:1,
- z:'přední konec hrudní kosti (manubrium)',u:'týlní kost (pars occipitalis) a bradavkový výběžek (pars mastoidea)',f:'Sklání hlavu a krk; při stahu jen na jedné straně je otáčí do strany.',n:'n. accessorius a rr. ventrales krčních nervů'},
+{id:'stceph',lat:'m. sternocephalicus (pars occipitalis et mastoidea)',l:1,act:{neck:-14,poll:6},swell:1,
+ z:'crista nuchae (pars occipitalis) a processus mastoideus (pars mastoidea)',u:'manubrium sterni',f:'Jednostranně ohýbá hlavu a krk do strany. Oboustranně ohýbá krk a natahuje hlavu.',n:'n. accessorius (XI) a ventrální větve krčních nervů',
+ parts:[
+  {lat:'pars occipitalis',z:'crista nuchae týlní kosti',u:'manubrium sterni'},
+  {lat:'pars mastoidea',z:'processus mastoideus spánkové kosti',u:'manubrium sterni'}],
+ remark:'Jiné zdroje (Miller, 3D atlasy) uvádějí opačný směr: začátek na manubriu, úpon na hlavě.'},
 ]
 
 export const HLAVA: MuscleSource[] = LIST.map((m) => ({ reg: ['hl'], a: '', b: '', ...m }))

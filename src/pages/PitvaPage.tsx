@@ -156,7 +156,7 @@ export default function PitvaPage() {
             <Button variant="ghost" disabled={!removed.length} onClick={() => setState(undo)}>Vrátit poslední</Button>
           </div>
           <p className="mt-3 text-xs text-muted">
-            Zkušební verze. Kostra a povrchové svaly z boku jsou vykreslené z prostorových modelů (vytvořených v Meshy, licence CC BY 4.0). Hlubší svaly, hlava a pohled zevnitř jsou vlastní zjednodušené kresby podle studijních nákresů. Rozsah pohybu je jen názorný. Popisy (O, I, N, F) jsou zjednodušené. U žvýkacích, krčních a hlubokých zádových svalů (temporalis, masseter, splenius, semispinalis, longissimus, multifidi) jsou podle studijních podkladů, s Millerem jsou zatím porovnané jen m. brachiocephalicus a m. omotransversarius.
+            Zkušební verze. Kostra a povrchové svaly z boku jsou vykreslené z prostorových modelů (vytvořených v Meshy, licence CC BY 4.0). Hlubší svaly, hlava a pohled zevnitř jsou vlastní zjednodušené kresby podle studijních nákresů. Rozsah pohybu je jen názorný. Popisy (O, I, N, F) jsou zjednodušené. U žvýkacích, krčních a hlubokých zádových svalů jsou podle studijních podkladů, s Millerem jsou zatím porovnané jen m. brachiocephalicus a m. omotransversarius.
           </p>
           {GROUPS_OF(MUSCLES, region).map((group) => (
             <div key={group.title} className="mt-3">
