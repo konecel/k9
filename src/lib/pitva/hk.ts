@@ -146,7 +146,7 @@ const LIST: MuscleSource[] = [
  a:'=n-354,30 =n-340,68 =n-320,112 =s-298,156 =s-276,192 =s-266,214',b:'=x-200,92 =s-216,122 =s-232,148 =s-243,175 =s-253,197 =s-259,212',oc:'=x-228,86 =n-262,80 =n-295,66 =n-322,48',
  pale:['x-332,42 x-311,39 x-291,41 x-275,41 x-260,42 x-277,50 s-197,121 s-208,142 s-220,162 s-236,178 s-244,195 s-249,212 s-252,222 s-257,223 s-255,211 s-249,192 s-241,171 s-231,149 s-223,131 s-220,115 x-315,52 x-323,46'],
  also:{a:'x-293,40 s-212,118 s-225,147 s-230,169',b:'x-142,77 x-178,79 x-221,83 s-160,146 s-194,160 s-222,173',oc:'x-180,64 x-221,52 x-257,41'},
- z:'střední čára krku a hřbetu (od 3. krčního po 9. hrudní obratel)',u:'hřeben lopatky',f:'Přidržuje lopatku k trupu, zvedá ji a odtahuje končetinu; krční část ji táhne dopředu, hrudní dozadu.'},
+ z:'střední čára krku a hřbetu (od 3. krčního po 9. hrudní obratel)',u:'hřeben lopatky (krční část horní dvě třetiny, hrudní část horní třetina)',n:'dorzální větev n. accessorius',f:'Přidržuje lopatku k trupu, zvedá ji a odtahuje končetinu; krční část ji táhne dopředu, hrudní dozadu.'},
 {id:'omo',lin:1,reg:['hk','hl'],lat:'m. omotransversarius',l:1,act:{scap:15},swell:1,
  a:'=n-418,8 =n-390,58 =n-360,100 =s-318,128 =s-286,162 =s-262,194',b:'=n-428,18 =n-402,72 =n-374,118 =s-340,160 =s-306,194 =s-276,222',ic:'=s-259,213',
  z:'dolní část hřebene lopatky až k nadpažku a povázka ramene',u:'kaudální okraj křídla atlasu',f:'Plochý úzký sval po straně krku: táhne končetinu dopředu; když noha stojí, ohýbá krk do strany a stabilizuje lopatku.'},

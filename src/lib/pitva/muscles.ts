@@ -265,8 +265,7 @@ const PK: MuscleSource[] = [
 ]
 
 /** svaly o dvou bříškách jsou v modelu po částech */
-// krční část m. trapezius je namalovaná zvlášť (trap_over), z modelu je jen hrudní
-const PARTS: Record<string, string[]> = { trap: ['trapt'], delt: ['delt', 'delt2'] }
+const PARTS: Record<string, string[]> = { delt: ['delt', 'delt2'] }
 
 /** obrázek, obrys a střední čára místo kresby z čar: buď namalovaný (kresbaObrazky.ts), nebo z modelu. Kresba
  *  z čar zůstává pro pohled zevnitř a u hlubších svalů, ze kterých model ukazuje jen kousek, i pro chvíli, kdy je sval
