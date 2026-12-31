@@ -1,5 +1,5 @@
 // Tvary svalů: z bodů v muscles.ts spočítá obrys, vlákna, šlachy a povázky při daných úhlech v kloubech.
-import { L, REST, curve, d, joints, mix, tr, type Angles, type Joint, type Pt, type XY } from './rig'
+import { L, P, REST, curve, d, joints, mix, tr, type Angles, type Joint, type Pt, type XY } from './rig'
 import { SOURCE, type Belly, type MuscleSource, type Region } from './muscles'
 
 export type { Angles, Pt, XY }
@@ -76,7 +76,9 @@ export const MUSCLES: Muscle[] = SOURCE.map(build)
 /** všechny tvary svalu: hlavní, pohled zevnitř a jejich další bříška */
 const shapesOf = (m: Muscle) => [m, ...(m.inner ? [m.inner, ...m.inner.also] : []), ...m.also]
 const SHAPES = MUSCLES.flatMap(shapesOf)
-const points = (m: Muscle) => [m.a, m.b, m.oc, m.ic, m.ax, m.to, m.sep, m.apo, m.axis, ...m.ten, ...m.af, ...m.pale].flat()
+/** řídicí body: 'h-128,326@.5' = bod urazí jen polovinu cesty, kterou by urazil s kostí (zbytek drží na místě) */
+const pinsOf = (m: Muscle) => (m.model?.skin?.p.split(' ') ?? []).map((s) => { const [pt, part = '1'] = s.split('@'); return { pt: P(pt), part: +part } })
+const points = (m: Muscle) => [m.a, m.b, m.oc, m.ic, m.ax, m.to, m.sep, m.apo, m.axis, pinsOf(m).map((q) => q.pt), ...m.ten, ...m.af, ...m.pale].flat()
 
 // svaly, které začínají na pánvi, hrudníku, lopatce, krku nebo hlavě, přemosťují měkké tkáně:
 // ke každému bodu, jak daleko leží na cestě od začátku k úponu
@@ -162,6 +164,8 @@ interface Mesh {
   tri: [number, number, number][]
   /** body obrysu: ve kterém trojúhelníku leží a s jakými váhami */
   edge: { t: number; w: number[] }[]
+  /** řídicí body navázané na kosti (model.skin): místo pásu podél čáry se sval hýbe s nimi */
+  pins?: ReturnType<typeof pinsOf>
 }
 
 const unit = (p: XY, q: XY): XY => {const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]}
@@ -192,8 +196,13 @@ function weights(p: XY, [a, b, c]: XY[]): number[] {
 /** pás podle obrysu v klidu: tak široký a dlouhý, aby se do něj celý sval vešel */
 function meshOf(m: Muscle): Mesh {
   if (m.mesh) return m.mesh
+  const outline = m.model!.o.split(' ').map((s) => s.split(',').map(Number) as XY), skin = m.model!.skin
+  // plošný sval: jedna síť trojúhelníků pro všechny jeho části, takže se při pohybu nerozjedou
+  if (skin) {
+    const pins = pinsOf(m), rest = posed(pins.map((q) => q.pt), REST), tri = skin.t.split(' ').map((t) => t.split(',').map(Number) as Mesh['tri'][number])
+    return (m.mesh = { left: [], right: [], over: [0, 0], mid: false, pins, rest, tri, edge: locate(outline, rest, tri) })
+  }
   const axis = posed(m.axis, REST), n = axis.length, left = axis.map(() => 0), right = axis.map(() => 0), over: [number, number] = [0, 0]
-  const outline = m.model!.o.split(' ').map((s) => s.split(',').map(Number) as XY)
   for (const p of outline) {
     let best = { d: Infinity, k: 0, t: 0, side: 0 }
     for (let k = 0; k < n - 1; k++) {
@@ -217,7 +226,12 @@ function meshOf(m: Muscle): Mesh {
     const a = k * cols + c, b = a + 1, e = a + cols, f = b + cols
     return cols === 3 && !c ? [[a, b, f], [a, f, e]] : [[a, b, e], [b, f, e]]
   }).flat())
-  const edge = outline.map((p) => {
+  return (m.mesh = { ...sizes, rest, tri, edge: locate(outline, rest, tri) })
+}
+
+/** ke každému bodu trojúhelník, ve kterém leží (nebo je mu nejblíž), a jeho váhy v něm */
+function locate(pts: XY[], rest: XY[], tri: Mesh['tri']): Mesh['edge'] {
+  return pts.map((p) => {
     let found = { t: 0, w: [1, 0, 0], low: -Infinity }
     tri.forEach((v, t) => {
       const w = weights(p, v.map((i) => rest[i])), low = Math.min(...w)
@@ -225,7 +239,6 @@ function meshOf(m: Muscle): Mesh {
     })
     return { t: found.t, w: found.w }
   })
-  return (m.mesh = { ...sizes, rest, tri, edge })
 }
 
 /** matice, která trojúhelník from přenese na trojúhelník to */
@@ -288,8 +301,8 @@ function modelShape(m: Muscle, a: Angles, boost: number, drag?: Drag): Shape {
   const k0 = boost ? 1 + .45 * boost : Math.min(1.7, Math.max(.8, Math.pow(Math.max(.5, ratio), -1.8))), k = 1 + (k0 - 1) * (m.bk ?? 1)
   const wide = to.map((_, i) => 1 + (k - 1) * Math.sin(Math.PI * Math.min(1, after[i] / total / end)))
   const stretch = (i: number) => (after[i + 1] - after[i]) / (before[i + 1] - before[i] || 1)
-  const now = band(to, mesh, wide, [stretch(0), stretch(to.length - 2)])
-  const whole = wide.every((w) => Math.abs(w - 1) < .012) ? solid(from, to) : undefined
+  const now = mesh.pins ? mesh.pins.map((q, i) => mix(mesh.rest[i], tr(q.pt, a), q.part)) : band(to, mesh, wide, [stretch(0), stretch(to.length - 2)])
+  const whole = mesh.pins ? solid(mesh.rest, now) : wide.every((w) => Math.abs(w - 1) < .012) ? solid(from, to) : undefined
   const warp: Warp | null = whole === null ? null : whole ? { matrix: whole }
     : { tiles: mesh.tri.map((v) => { const rest = v.map((i) => mesh.rest[i]); return { clip: grown(rest), matrix: affine(rest, v.map((i) => now[i])) } }) }
   const pts = mesh.edge.map(({ t, w }): XY => {
