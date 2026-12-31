@@ -39,6 +39,8 @@ export interface MuscleSource {
   parts?: { lat: string; z: string; u: string }[]
   /** poznámka pod popisem, třeba když se zdroje liší */
   remark?: string
+  /** svaly ze stejné vrstvy, které ho zakrývají: při výběru ze seznamu se odeberou taky */
+  cover?: string[]
   /** inervace, pokud je doplněná */
   n?: string
   /** pohled zvenku: 1 povrchová, 2 střední, 3 hluboká vrstva; 4 = sval je vidět jen zevnitř */

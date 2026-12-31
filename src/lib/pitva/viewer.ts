@@ -167,6 +167,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
   let medial = false
   let region: View = 'all'
   let att = false
+  let move: string | null = null
   let pose = 0
   let anim = 0
   let timer = 0
@@ -364,8 +365,10 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
       items.push({ key: 'band', z: 25, l: 0, html: `<g pointer-events="none">${shade}<path d="${path}" fill="url(#pitva-band)" fill-opacity=".86" stroke="#7d746b" stroke-width=".5" stroke-linejoin="round"/>${fibres}</g>` })
     }
     if (marking) items.push({ key: 'spots', z: 40, l: 0, fit: true, html: `<g class="marks" pointer-events="none">${spots(S!, a)}</g>` })
-    // vzadu nižší vrstva kostry a hlubší sval; vybraný sval před ostatními ve své hloubce
-    items.sort((x, y) => x.z - y.z || y.l - x.l || Number(x.key === sel) - Number(y.key === sel))
+    // vzadu nižší vrstva kostry a hlubší sval; vybraný sval před ostatními ve své hloubce, v přehledu pohybu
+    // přede všemi, ať je vidět i ten, který leží pod ostatními
+    const front = (key: string) => Number(Boolean(move) && !marking && key === sel)
+    items.sort((x, y) => front(x.key) - front(y.key) || x.z - y.z || y.l - x.l || Number(x.key === sel) - Number(y.key === sel))
     const mirror = base.x * 2 + base.w
     if (medial) art.setAttribute('transform', `matrix(-1 0 0 1 ${mirror} 0)`)
     else art.removeAttribute('transform')
@@ -600,6 +603,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
       medial = next.medial
       region = next.region
       att = next.att
+      move = next.move
       base = (medial && INSIDE[region]) || BOXES[region]
       removed = next.removed
       draw()

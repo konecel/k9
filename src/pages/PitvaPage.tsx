@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui'
 import { MUSCLES } from '../lib/pitva/drawing'
-import { START, bonesOnly, cut, hasInside, pick, showLayer, showMedial, showRegion, shown, undo, type Selection } from '../lib/pitva/state'
+import { MOVES } from '../lib/pitva/moves'
+import { START, bonesOnly, cut, hasInside, lastCut, pick, showLayer, showMedial, showMove, showRegion, shown, undo, type Selection } from '../lib/pitva/state'
 import { GROUPS_OF, LAYER_NAME, REGIONS, TEAMS } from '../lib/pitva/labels'
 import { MAX_ZOOM, SPOT, createViewer } from '../lib/pitva/viewer'
 
@@ -25,8 +26,9 @@ export default function PitvaPage() {
   const [state, setState] = useState(remembered)
   const [angles, setAngles] = useState('')
   const [zoom, setZoom] = useState(1)
-  const { sel, removed, medial, region, att } = state
+  const { sel, removed, medial, region, att, move } = state
   const muscle = MUSCLES.find((m) => m.id === sel)
+  const moving = MOVES.find((x) => x.id === move)
   const marking = att && Boolean(muscle?.att)
 
   useEffect(() => {
@@ -153,8 +155,49 @@ export default function PitvaPage() {
           <div className="flex flex-wrap gap-2">
             <Button disabled={!muscle || Boolean(muscle.sheet)} onClick={() => viewer.current?.contract()}>Stáhnout sval</Button>
             <Button variant="ghost" disabled={!muscle} onClick={() => setState(cut)}>Odpreparovat</Button>
-            <Button variant="ghost" disabled={!removed.length} onClick={() => setState(undo)}>Vrátit poslední</Button>
+            <Button variant="ghost" disabled={!lastCut(state)} onClick={() => setState(undo)}>Vrátit poslední</Button>
           </div>
+          {region === 'hl' && (
+            <div className="mt-3 rounded-lg bg-paper p-2.5">
+              <h3 className="mb-1.5 text-xs font-medium text-muted">Pohyby hlavy a krku: ťukni a na kostře zůstanou jen svaly, které pohyb dělají</h3>
+              <div className="flex flex-wrap gap-1.5">
+                {MOVES.map((x) => (
+                  <button
+                    key={x.id}
+                    type="button"
+                    aria-pressed={x.id === move}
+                    className={`rounded-full border px-3 py-1.5 text-sm ${x.id === move ? 'border-brand bg-brand text-white' : 'border-line bg-white hover:bg-paper'}`}
+                    onClick={() => setState((s) => showMove(s, x.id))}
+                  >
+                    {x.title}
+                  </button>
+                ))}
+              </div>
+              {moving && (
+                <>
+                  {moving.parts.map((part) => (
+                    <div key={part.label} className="mt-2">
+                      <p className="mb-1 text-xs text-muted">{part.label}</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {part.ids.flatMap((id) => MUSCLES.filter((m) => m.id === id)).map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            aria-pressed={m.id === sel}
+                            className={`rounded-full border px-2.5 py-1 text-[13px] italic ${m.id === sel ? 'border-brand bg-brand text-white' : 'border-line bg-white hover:bg-paper'} ${removed.includes(m.id) ? 'line-through opacity-45' : ''}`}
+                            onClick={() => setState((s) => pick(s, m.id))}
+                          >
+                            {m.lat}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  <p className="mt-2 text-xs text-muted">{moving.text}</p>
+                </>
+              )}
+            </div>
+          )}
           <p className="mt-3 text-xs text-muted">
             Zkušební verze. Kostra a povrchové svaly z boku jsou vykreslené z prostorových modelů (vytvořených v Meshy, licence CC BY 4.0). Hlubší svaly, hlava a pohled zevnitř jsou vlastní zjednodušené kresby podle studijních nákresů. Rozsah pohybu je jen názorný. Popisy (O, I, N, F) jsou zjednodušené. U žvýkacích, krčních a hlubokých zádových svalů jsou podle studijních podkladů, s Millerem jsou zatím porovnané jen m. brachiocephalicus a m. omotransversarius.
           </p>
@@ -167,7 +210,7 @@ export default function PitvaPage() {
                     key={m.id}
                     type="button"
                     aria-pressed={m.id === sel}
-                    className={`rounded-full border px-2.5 py-1 text-[13px] italic ${m.id === sel ? 'border-brand bg-brand text-white' : 'border-line bg-white hover:bg-paper'} ${removed.includes(m.id) && shown(m, medial) ? 'line-through opacity-45' : ''}`}
+                    className={`rounded-full border px-2.5 py-1 text-[13px] italic ${m.id === sel ? 'border-brand bg-brand text-white' : 'border-line bg-white hover:bg-paper'} ${!move && removed.includes(m.id) && shown(m, medial) ? 'line-through opacity-45' : ''}`}
                     onClick={() => setState((s) => pick(s, m.id))}
                   >
                     {m.lat}

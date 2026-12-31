@@ -21,7 +21,7 @@ export const TEAMS = [{
 }, {
   title: 'Mm. scaleni',
   ids: ['scald', 'scal'],
-  text: 'Pomáhají při nádechu tím, že táhnou žebra kraniálně. M. scalenus ventralis pes nemá; pokud se vyskytne, prochází ventrálně od kořenů plexus brachialis (O: processus transversi C3–C6, I: kraniální okraj 1. žebra uprostřed).',
+  text: 'Pomáhají při nádechu tím, že táhnou žebra kraniálně. M. scalenus ventralis pes nemá; pokud se vyskytne, prochází ventrálně od kořenů plexus brachialis (O: processus transversi C3–C6, I: kraniální okraj 1. žebra uprostřed). Některé učebnice (Miller, Budras) ho přesto popisují, podle NAV je jen u kopytníků.',
 }]
 
 type Listed = { id: string; l: number; med?: number; reg?: Region[] }

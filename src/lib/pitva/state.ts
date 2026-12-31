@@ -1,4 +1,5 @@
 // Co je vybrané, odpreparované, na kterou část psa a z které strany se díváme. Společné pro všechny obrazovky pitvy.
+import { moveIds } from './moves'
 import { SOURCE, type Region } from './muscles'
 
 export type View = 'all' | Region
@@ -14,9 +15,11 @@ export interface Selection {
   region: View
   /** ukázat začátek a úpon vybraného svalu na kostře */
   att: boolean
+  /** přehled pohybu (moves.ts): na kostře jsou jen svaly, které ho dělají */
+  move: string | null
 }
 
-export const START: Selection = { sel: null, removed: [], medial: false, region: 'all', att: false }
+export const START: Selection = { sel: null, removed: [], medial: false, region: 'all', att: false, move: null }
 
 /** vnitřní stranu má jen končetina */
 export const hasInside = (v: View) => v === 'hk' || v === 'pk'
@@ -32,10 +35,16 @@ export const depth = (m: Placed, medial: boolean) => (medial ? m.med! : m.l)
 const byId = (id: string) => SOURCE.find((m) => m.id === id)!
 const here = (v: View) => SOURCE.filter((m) => inView(m, v))
 
-export const showRegion = (s: Selection, region: View): Selection => ({ ...s, sel: null, medial: false, region, att: false })
-export const showLayer = (s: Selection, l: number): Selection => ({ sel: null, removed: here(s.region).filter((m) => m.l < l).map((m) => m.id), medial: false, region: s.region, att: false })
-export const showMedial = (s: Selection): Selection => ({ sel: null, removed: [], medial: true, region: hasInside(s.region) ? s.region : 'pk', att: false })
-export const bonesOnly = (s: Selection): Selection => ({ ...s, sel: null, removed: here(s.region).map((m) => m.id), att: false })
+export const showRegion = (s: Selection, region: View): Selection => ({ sel: null, removed: s.move ? [] : s.removed, medial: false, region, att: false, move: null })
+export const showLayer = (s: Selection, l: number): Selection => ({ sel: null, removed: here(s.region).filter((m) => m.l < l).map((m) => m.id), medial: false, region: s.region, att: false, move: null })
+export const showMedial = (s: Selection): Selection => ({ sel: null, removed: [], medial: true, region: hasInside(s.region) ? s.region : 'pk', att: false, move: null })
+export const bonesOnly = (s: Selection): Selection => ({ ...s, sel: null, removed: here(s.region).map((m) => m.id), att: false, move: null })
+/** ukáže na kostře jen svaly jednoho pohybu; druhé ťuknutí na tentýž pohyb vrátí celý povrch */
+export function showMove(s: Selection, move: string): Selection {
+  if (s.move === move) return showLayer({ ...s, region: 'hl' }, 1)
+  const ids = moveIds(move)
+  return { sel: null, removed: here('hl').filter((m) => !ids.includes(m.id)).map((m) => m.id), medial: false, region: 'hl', att: false, move }
+}
 export const cut = (s: Selection): Selection => (s.sel ? { ...s, sel: null, removed: [...s.removed, s.sel] } : s)
 
 /** kam se přepnout, aby byl sval vidět */
@@ -44,20 +53,28 @@ function facing(s: Selection, id: string, region: View) {
   return m.l === 4 || (region === s.region && s.medial && m.med !== undefined)
 }
 
+/** co vrátí „Vrátit poslední“; v přehledu pohybu jen to, co bylo odpreparované z jeho svalů */
+export const lastCut = (s: Selection) => (s.move ? [...s.removed].reverse().find((id) => moveIds(s.move!).includes(id)) : s.removed.at(-1))
+
 export function undo(s: Selection): Selection {
-  const id = s.removed.at(-1)
+  const id = lastCut(s)
   if (!id) return s
+  if (s.move) return { ...s, sel: id, removed: s.removed.filter((x) => x !== id) }
   const region = inView(byId(id), s.region) ? s.region : regions(byId(id))[0]
-  return { sel: id, removed: s.removed.slice(0, -1), medial: facing(s, id, region), region, att: s.att }
+  return { sel: id, removed: s.removed.slice(0, -1), medial: facing(s, id, region), region, att: s.att, move: null }
 }
 
 /** výběr ze seznamu: ukáže oblast a stranu, kde sval je, vrátí ho a odebere to, co leží nad ním */
 export function pick(s: Selection, id: string): Selection {
   if (id === s.sel) return { ...s, sel: null }
+  // v přehledu pohybu zůstávají jeho svaly pohromadě, vybraný se jen zvýrazní
+  if (s.move && moveIds(s.move).includes(id)) return { ...s, sel: id, removed: s.removed.filter((x) => x !== id) }
   const m = byId(id)
   // na celém psu je sval malý a zakrytý, proto se přejde na jeho oblast
   const region = s.region !== 'all' && inView(m, s.region) ? s.region : regions(m)[0]
   const medial = facing(s, id, region)
-  const above = m.ghost ? [] : here(region).filter((x) => !x.ghost && shown(x, medial) && depth(x, medial) < depth(m, medial)).map((x) => x.id)
-  return { sel: id, removed: [...new Set([...s.removed.filter((x) => x !== id), ...above])], medial, region, att: s.att }
+  const above = m.ghost ? [] : here(region).filter((x) => !x.ghost && shown(x, medial) && (depth(x, medial) < depth(m, medial) || m.cover?.includes(x.id))).map((x) => x.id)
+  // z přehledu pohybu se odchází do celého psa, ne do rozebraného
+  const kept = s.move ? [] : s.removed
+  return { sel: id, removed: [...new Set([...kept.filter((x) => x !== id), ...above])], medial, region, att: s.att, move: null }
 }
