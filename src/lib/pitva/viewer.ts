@@ -139,17 +139,17 @@ function picture({ warp }: ReturnType<typeof shape>, id: string, [url, x, y, w, 
   return warp.tiles!.map((t, j) => `<clipPath id="mc-${id}-${j}"><path d="${t.clip}"/></clipPath><g transform="${t.matrix}" clip-path="url(#mc-${id}-${j})">${use}</g>`).join('')
 }
 
-/** světlost → barva vybraného svalu: svalovina oranžová, šlachové a povázkové plochy světle oranžové */
+/** světlost → barva vybraného svalu: svalovina oranžová, šlachy a povázkové plochy světle oranžové */
 const RAMP = `<feColorMatrix type="matrix" values=".2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 0 0 0 1 0"/><feComponentTransfer result="tint"><feFuncR type="table" tableValues=".55 .93 .99 .96 .99"/><feFuncG type="table" tableValues=".35 .59 .7 .76 .87"/><feFuncB type="table" tableValues=".07 .12 .3 .5 .68"/></feComponentTransfer>`
 
 /** přebarvení obrázku svalu: světlost zůstane, barva se změní a kolem vybraného je tmavá linka;
- *  joined = sval, který přechází v povázku: světlé šlachové části se nezbarví do žluta, ale do stejné světle
- *  oranžové jako napjatá povázka, a linka vede jen vně obrázku, ať neprosvítá na přechodu do ztracena */
-const tintFilter = (name: string, color: string, edge: number, joined = false) => {
+ *  ramp = vybraný sval: šlachy se nezbarví do žluta, ale do stejné světle oranžové jako napjatá povázka;
+ *  joined = sval, který přechází v povázku: linka vede jen vně obrázku, ať neprosvítá na přechodu do ztracena */
+const tintFilter = (name: string, color: string, edge: number, ramp = false, joined = false) => {
   const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255)
   const matrix = rgb.map((c) => [.2126, .7152, .0722].map((l) => (c * 1.6 * l).toFixed(3)).join(' ') + ` 0 ${(c * .58).toFixed(3)}`).join(' ')
   return `<filter id="pitva-${name}" x="-8%" y="-8%" width="116%" height="116%" color-interpolation-filters="sRGB">
-    ${joined ? RAMP : `<feColorMatrix type="matrix" values="${matrix} 0 0 0 1 0" result="tint"/>`}
+    ${ramp ? RAMP : `<feColorMatrix type="matrix" values="${matrix} 0 0 0 1 0" result="tint"/>`}
     ${edge ? `<feMorphology in="SourceAlpha" operator="dilate" radius="${edge}" result="grown"/><feFlood flood-color="#23201c"/><feComposite in2="grown" operator="in" result="line"/>${joined ? `<feComponentTransfer in="SourceAlpha" result="body"><feFuncA type="linear" slope="6"/></feComponentTransfer><feComposite in="line" in2="body" operator="out" result="line"/>` : ''}<feMerge><feMergeNode in="line"/><feMergeNode in="tint"/></feMerge>` : ''}
   </filter>`
 }
@@ -229,7 +229,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
   interface Item { key: string; html: string; z: number; id?: string; faded?: boolean; fit?: boolean; dim?: number; box?: XY[] }
   const art = document.createElementNS('http://www.w3.org/2000/svg', 'g')
   const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs')
-  defs.innerHTML = tintFilter('sel', PAL.sel, 1.3) + tintFilter('str', PAL.str, 0) + tintFilter('joined', PAL.sel, 1.3, true) + TENSE
+  defs.innerHTML = tintFilter('sel', PAL.sel, 1.3, true) + tintFilter('str', PAL.str, 0) + tintFilter('joined', PAL.sel, 1.3, true, true) + TENSE
   svg.replaceChildren(defs, art)
   const nodes = new Map<string, { el: SVGGElement; html: string }>()
   const shapes = new Map<string, { key: string; q: ReturnType<typeof shape> }>()
