@@ -14,6 +14,10 @@ export const TEAMS = [{
   title: 'Mm. longissimus',
   ids: ['lgcap', 'lgatl', 'lgcer', 'longi'],
   text: 'Velká epaxiální skupina, která se táhne od lebky až k pánvi. Krční části natahují a zvedají hlavu a krk, jednostranně krk ohýbají do strany.',
+}, {
+  title: 'Mm. multifidi',
+  ids: ['multic', 'multi', 'multil'],
+  text: 'Překrývající se snopce táhnoucí se souvisle od C2 po křížovou kost, na ocase pokračují jako m. sacrocaudalis dorsalis medialis. Jeden snopec obvykle překlene dva obratlové segmenty, dohromady tvoří stabilizační sloupec podél celé páteře.',
 }]
 
 type Listed = { id: string; l: number; med?: number; reg?: Region[] }

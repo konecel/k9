@@ -1,4 +1,4 @@
-// Kde svaly na kostře začínají (o) a kam se upínají (i): žvýkací a krční svaly, hrudní a pánevní končetina.
+// Kde svaly na kostře začínají (o) a kam se upínají (i): žvýkací, krční a hluboké zádové svaly, hrudní a pánevní končetina.
 // Zápis viz muscles.ts: jeden bod = tečka, víc bodů = čára, "Z" na konci = plocha,
 // "*" na začátku = na vnitřní straně kosti, "+" = na hraně, je vidět z obou stran. Umístění je porovnané se studijními
 // nákresy kostí; je zjednodušené a v Millerovi ještě neověřené.
@@ -79,6 +79,11 @@ export const ATTACHMENTS: Record<string, { o: string[]; i: string[] }> = {
   lgcap: { o: ['#d-428,-45'], i: ['#n-304,54 #n-279,81 #n-254,106 #n-236,117'] },
   lgatl: { o: ['#n-396,-18 #n-389,-4'], i: ['#x-212,122 #x-186,127 #x-158,130', '#n-325,25 #n-304,54 #n-279,81 #n-254,106 #n-236,117'] },
   lgcer: { o: ['#x-212,122 #x-186,127 #x-158,130 #x-132,132 #x-106,134'], i: ['#n-352,47', '#n-333,71', '#n-310,97', '#n-285,112'] },
+
+  // ---------- mm. multifidi (trny obratlů → boční výběžky o několik obratlů vzadu) ----------
+  multic: { o: ['#n-345,-2 #n-327,27 #n-305,43 #n-280,64 #n-253,80'], i: ['#n-343,36 #n-318,57 #n-290,84 #n-263,105 #n-235,117 #x-196,118 #x-166,117'] },
+  multi: { o: ['#n-228,92 #x-196,86 #x-164,80 #x-134,82 #x-108,83 #x-82,83 #x-47,84 #x-19,84 #x10,82'], i: ['#x-138,115 #x-110,113 #x-83,111 #x-58,108 #x-30,105 #x-3,102 #x20,100 #x42,98 #x62,95'] },
+  multil: { o: ['#x36,80 #x51,79 #x68,79 #x82,79 #x101,78 #x121,77 #x154,74 #x187,72 #x220,69 #x255,69 #x290,69'], i: ['#x82,93 #x105,91 #x130,93 #x160,92 #x192,91 #x225,90 #x260,89 #x295,89 #x329,91 #p360,96 #p395,100 #p420,105', '#q440,112'] },
 
   // ---------- pánevní končetina ----------
   // p pánev, F stehno, T bérec, M nárt (u,h: podíl délky kosti a posun dozadu), k čéška, m prsty
