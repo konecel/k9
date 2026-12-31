@@ -1,5 +1,5 @@
 // Co je vybrané, odpreparované, na kterou část psa a z které strany se díváme. Společné pro všechny obrazovky pitvy.
-import { moveIds } from './moves'
+import { moveIds, moveRegion } from './moves'
 import { SOURCE, type Region } from './muscles'
 
 export type View = 'all' | Region
@@ -40,10 +40,21 @@ export const showLayer = (s: Selection, l: number): Selection => ({ sel: null, r
 export const showMedial = (s: Selection): Selection => ({ sel: null, removed: [], medial: true, region: hasInside(s.region) ? s.region : 'pk', att: false, move: null })
 export const bonesOnly = (s: Selection): Selection => ({ ...s, sel: null, removed: here(s.region).map((m) => m.id), att: false, move: null })
 /** ukáže na kostře jen svaly jednoho pohybu; druhé ťuknutí na tentýž pohyb vrátí celý povrch */
-export function showMove(s: Selection, move: string): Selection {
-  if (s.move === move) return showLayer({ ...s, region: 'hl' }, 1)
+/** svaly oblasti, které do skupiny nepatří */
+const outside = (move: string) => {
   const ids = moveIds(move)
-  return { sel: null, removed: here('hl').filter((m) => !ids.includes(m.id)).map((m) => m.id), medial: false, region: 'hl', att: false, move }
+  return here(moveRegion(move)).filter((m) => !ids.includes(m.id)).map((m) => m.id)
+}
+/** v břišní a hrudní stěně leží svaly skupiny ve vrstvách na sobě: ty nad vybraným se odklopí, ať je vidět */
+const covering = (move: string, id: string) => {
+  const m = byId(id), ids = moveIds(move)
+  if (moveRegion(move) !== 'tr') return []
+  return here('tr').filter((x) => ids.includes(x.id) && x.id !== id && (x.l < m.l || m.cover?.includes(x.id))).map((x) => x.id)
+}
+export function showMove(s: Selection, move: string): Selection {
+  const region = moveRegion(move)
+  if (s.move === move) return showLayer({ ...s, region }, 1)
+  return { sel: null, removed: outside(move), medial: false, region, att: false, move }
 }
 export const cut = (s: Selection): Selection => (s.sel ? { ...s, sel: null, removed: [...s.removed, s.sel] } : s)
 
@@ -67,8 +78,11 @@ export function undo(s: Selection): Selection {
 /** výběr ze seznamu: ukáže oblast a stranu, kde sval je, vrátí ho a odebere to, co leží nad ním */
 export function pick(s: Selection, id: string): Selection {
   if (id === s.sel) return { ...s, sel: null }
-  // v přehledu pohybu zůstávají jeho svaly pohromadě, vybraný se jen zvýrazní
-  if (s.move && moveIds(s.move).includes(id)) return { ...s, sel: id, removed: s.removed.filter((x) => x !== id) }
+  // v přehledu pohybu zůstávají jeho svaly pohromadě a vybraný se zvýrazní; na trupu se odklopí ty, které ho zakrývají
+  if (s.move && moveIds(s.move).includes(id)) {
+    const removed = moveRegion(s.move) === 'tr' ? [...outside(s.move), ...covering(s.move, id)] : s.removed.filter((x) => x !== id)
+    return { ...s, sel: id, removed }
+  }
   const m = byId(id)
   // na celém psu je sval malý a zakrytý, proto se přejde na jeho oblast
   const region = s.region !== 'all' && inView(m, s.region) ? s.region : regions(m)[0]

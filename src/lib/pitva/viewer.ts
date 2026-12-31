@@ -1,4 +1,5 @@
 // Ovládání kresby: vykreslení do <svg>, popisek, ťuknutí a tažení prstem, animace stahu.
+import { faintIds, moveIds } from './moves'
 import { stamp, surface, type Tip } from './relief'
 import { MUSCLES, shape, spotPath, type Muscle } from './drawing'
 import type { Sprite } from './miObrazky'
@@ -294,7 +295,9 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
     const moving = pose > 0.02 && !S?.sheet
     // v ukázce úponů zůstane jen kostra, vybraný sval prosvítá
     const marking = att && Boolean(S?.att)
-    const vis = MUSCLES.filter((m) => (marking ? m.id === sel && shown(m, medial) : inView(m, region) && (m.ghost ? m.id === sel : shown(m, medial) && !removed.includes(m.id) && !(m.skin && region === 'all' && m.id !== sel))))
+    // skupina si bere i svaly, které patří do jiné oblasti (např. serratus ventralis u nádechu)
+    const group = move ? moveIds(move) : [], back = move ? faintIds(move) : []
+    const vis = MUSCLES.filter((m) => (marking ? m.id === sel && shown(m, medial) : (inView(m, region) || group.includes(m.id)) && (m.ghost ? m.id === sel : shown(m, medial) && !removed.includes(m.id) && !(m.skin && region === 'all' && m.id !== sel))))
     const items: (Item & { l: number })[] = skeleton(a, region, medial, !vis.length && !att).map((x: Layer) => ({ ...x, l: 0 }))
     // oblasti, kde už je něco z povrchové vrstvy odebrané
     const opened = new Set(MUSCLES.filter((m) => m.l === 1 && removed.includes(m.id)).map((m) => m.reg[0]))
@@ -323,7 +326,7 @@ export function createViewer(svg: SVGSVGElement, { onSelect, onAngles, onZoom }:
       const lit = on && !marking
       const c = PAL[lit ? 'sel' : stretched && !marking ? 'str' : (depth(m, medial) as 1 | 2 | 3)]
       if (on) anchor = drawn[0].q.c
-      const faded = Boolean(sel && moving && !on && !stretched)
+      const faded = Boolean(sel && moving && !on && !stretched) || (!on && back.includes(m.id))
       const veiled = Boolean(m.veil && sel && !on)
       // Sval z modelu: obrázky všech bříšek v jedné skupině (jedno přebarvení a jedna linka kolem celku), na nich
       // plošky na ťuknutí. Části schované pod jiným svalem leží vespod, u vybraného svalu s ním navrchu.

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../components/ui'
 import { MUSCLES } from '../lib/pitva/drawing'
-import { MOVES } from '../lib/pitva/moves'
+import { MOVES, MOVES_HEADING } from '../lib/pitva/moves'
 import { START, bonesOnly, cut, hasInside, lastCut, pick, showLayer, showMedial, showMove, showRegion, shown, undo, type Selection } from '../lib/pitva/state'
 import { GROUPS_OF, LAYER_NAME, REGIONS, TEAMS } from '../lib/pitva/labels'
 import { MAX_ZOOM, SPOT, createViewer } from '../lib/pitva/viewer'
@@ -157,11 +157,11 @@ export default function PitvaPage() {
             <Button variant="ghost" disabled={!muscle} onClick={() => setState(cut)}>Odpreparovat</Button>
             <Button variant="ghost" disabled={!lastCut(state)} onClick={() => setState(undo)}>Vrátit poslední</Button>
           </div>
-          {region === 'hl' && (
+          {(region === 'hl' || region === 'tr') && (
             <div className="mt-3 rounded-lg bg-paper p-2.5">
-              <h3 className="mb-1.5 text-xs font-medium text-muted">Pohyby hlavy a krku: ťukni a na kostře zůstanou jen svaly, které pohyb dělají</h3>
+              <h3 className="mb-1.5 text-xs font-medium text-muted">{MOVES_HEADING[region]}</h3>
               <div className="flex flex-wrap gap-1.5">
-                {MOVES.map((x) => (
+                {MOVES.filter((x) => (x.reg ?? 'hl') === region).map((x) => (
                   <button
                     key={x.id}
                     type="button"
